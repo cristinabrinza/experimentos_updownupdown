@@ -1,0 +1,480 @@
+
+\documentclass[a4paper, 12pt, fleqn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{amsthm}
+\usepackage{color}
+
+%\usepackage[cm]{fullpage}
+\usepackage[paper=a4paper,margin=1cm,includehead=true]{geometry}
+
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usetikzlibrary{calc,external,patterns}
+\usepgfplotslibrary{statistics}%for boxplots
+\tikzexternaldisable
+\ifnum\pdfshellescape=1
+% -shell-escape is enabled. We may generate figures.
+\tikzexternalize
+\else
+% -shell-escape is disabled (or 2=restricted?). We cannot generate figures, but we may read them.
+\tikzexternalize[
+	mode=graphics if exists,% does not require -shell-escape, does not generate figures but uses them if available
+]
+\fi
+
+\usepackage[bookmarks=true]{hyperref}
+
+
+%% -- common pgfplots prelude --
+\newenvironment{experimentfigure}{\begin{figure}[H]\tikzexternalenable}{\tikzexternaldisable\end{figure}}
+%\newenvironment{experimentfigure}{\begin{figure*}}{\end{figure*}}
+\newcommand{\kindseparator}{\hskip 0ex{}}
+\pgfplotsset{compat=newest}
+\makeatletter
+%required for fill plus pattern on boxplot
+\tikzset{nomorepostaction/.code=\let\tikz@postactions\pgfutil@empty}
+\makeatother
+\pgfplotsset{minor grid style={dashed,very thin, color=blue!15}}
+\pgfplotsset{major grid style={very thin, color=black!30}}
+\pgfplotsset{
+	automatically generated axis/.style={
+		%default: height=207pt, width=240pt. 240:207 ~~ 7:6
+		%height=115pt,%may fit 3figures with 1 line caption
+		height=105pt,%may fit 3figures with 2 line caption
+		width=174pt,
+		scaled ticks=false,
+		xticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	automatically generated symbolic/.style={
+		height=105pt,
+		width=500pt,
+		xticklabel style={font=\tiny,rotate=90},
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	first kind/.style={
+		%The first axis on each line of plots
+		%legend style={overlay,at={(0.50,1.05)},anchor=south,font=\scriptsize,fill=none},
+		%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize,fill=none},
+		%legend style={at={($(axis description cs:0.00,1.01)!(current page.center)!(axis description cs:1.00,1.01)$)},anchor=south,font=\scriptsize,fill=none},
+		legend style={font=\scriptsize,fill=none},
+		legend columns=2,legend cell align=left,
+	},
+	posterior kind/.style={
+		%Axis following the first on each line of plots
+		%legend style={at={(0.50,1.05)},overlay,anchor=south,font=\tiny,fill=none},
+		legend style={draw=none},
+	},
+}
+\def\timetickcode{%
+	%\pgfkeys{/pgf/fpu}%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfkeys{/pgf/fpu=true}%
+	\pgfmathparse{\tick}%
+	%\typeout{tick=\tick, math=\pgfmathresult}%
+	\edef\tmp{\pgfmathresult}%
+	%\pgfmathsetmacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=false}%
+	%\pgfmathtruncatemacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=true}%
+	%\typeout{total seconds=\tmp}%
+	%\pgfmathparse{\tmp/60}\typeout{tmp/60=\pgfmathresult}%
+	%\pgfmathparse{floor(\tmp/60)}\typeout{floor(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{round(\tmp/60)}\typeout{round(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{int(\tmp/60)}\typeout{int(tmp/60)=\pgfmathresult}%
+	\pgfmathtruncatemacro\seconds{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated seconds=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \seconds)/60}%
+	%\typeout{total minutes=\tmp}%
+	%\pgfmathtruncatemacro\minutes{Mod(\tmp,60)}%
+	\pgfmathtruncatemacro\minutes{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated minutes=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \minutes)/60}%
+	%\typeout{total hours=\tmp}%
+	%\pgfmathtruncatemacro\hours{Mod(\tmp,24)}%
+	\pgfmathtruncatemacro\hours{\tmp-24*floor(\tmp/24)}%
+	%\typeout{truncated hours=\hours}%
+	\pgfmathtruncatemacro\days{(\tmp - \hours)/24}%
+	%{\tiny\days-\hours:\minutes:\seconds}%
+	\ifnum\days=0%
+		{\tiny\hours:\minutes:\seconds}%
+	\else%
+		{\tiny\days-\hours:\minutes}%
+	\fi%
+	%{\tiny\tick}%
+}
+\def\memorytickcode{%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfmathprintnumber[sci,sci zerofill,precision=1]{\tick}%
+	\pgfmathtruncatemacro\unitcase{log2(\tick+0.001)/10+1.1}%We add a byte to keep the log2 sensible.
+	%\pgfmathfloatifflags{}
+	\pgfmathparse{\tick / pow(1024,\unitcase-1)}%
+	\pgfmathprintnumber{\pgfmathresult}%
+	\ifcase\unitcase B%0
+		\or KB%1
+		\or MB%2
+		\or GB%3
+		\or TB%4
+		\else +1024,\pgfmathprintnumber{unitcase}B%
+	\fi%
+}
+\tikzset{
+	automatically generated plot/.style={
+		%/pgfplots/error bars/.cd,error bar style={ultra thick},x dir=both, y dir=both,
+		/pgfplots/error bars/x dir=both,
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/x explicit,
+		/pgfplots/error bars/y explicit,
+		/pgfplots/error bars/error bar style={ultra thin,solid},
+		/tikz/mark options={solid},
+	},
+	automatically generated bar plot/.style={
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/y explicit,
+	},
+	automatically generated boxplot/.style={
+		%/pgfplots/boxplot={
+		%	box extend=0.1,
+		%	every average/.style={/tikz/mark=*},
+		%},
+	},
+	%/pgf/images/aux in dpth=true,
+	x time ticks/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\timetickcode},
+	},
+	y time ticks/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\timetickcode}
+	},
+	x memory ticks from kilobytes/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\memorytickcode}
+	},
+	y memory ticks from kilobytes/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\memorytickcode}
+	},
+}
+
+
+%% -- experiment-local prelude
+\newcommand\captionprologue{X: }
+\newcommand\experimenttitle{prueba-114/jain_consumption.pdf (all 960 done)}
+\newcommand\experimentheader{\tiny prueba-114:jain\_consumption.pdf (all 960 done)\\pdflatex on \today\\version=heads/cristina-dev-dirty-a0dd0a23a2e2aaf81bbf29419a7fe6a16bc62ce8(0.6.3)}
+\tikzset{xKSPAdaptivexkxRIxRandomizex/.style={automatically generated plot,red,solid,mark=o}}
+\tikzset{xKSPAdaptivexkxRIxRandomizexbar/.style={automatically generated bar plot,fill=red!20,postaction={pattern=horizontal lines},}}
+\tikzset{xKSPAdaptivexkxRIxRandomizexboxplot/.style={automatically generated boxplot,fill=red!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\tikzset{xKSPAdaptivexkxRIIx/.style={automatically generated plot,green,dashed,mark=square}}
+\tikzset{xKSPAdaptivexkxRIIxbar/.style={automatically generated bar plot,fill=green!20,postaction={pattern=grid},}}
+\tikzset{xKSPAdaptivexkxRIIxboxplot/.style={automatically generated boxplot,fill=green!20,every path/.style={postaction={nomorepostaction,pattern=grid},}}}
+\tikzset{xKSPAdaptivexkxRIIIx/.style={automatically generated plot,blue,dotted,mark=triangle}}
+\tikzset{xKSPAdaptivexkxRIIIxbar/.style={automatically generated bar plot,fill=blue!20,postaction={pattern=crosshatch},}}
+\tikzset{xKSPAdaptivexkxRIIIxboxplot/.style={automatically generated boxplot,fill=blue!20,every path/.style={postaction={nomorepostaction,pattern=crosshatch},}}}
+\tikzset{xKSPAdaptivexkxRIVx/.style={automatically generated plot,black,dash dot,mark=star}}
+\tikzset{xKSPAdaptivexkxRIVxbar/.style={automatically generated bar plot,fill=black!20,postaction={pattern=dots},}}
+\tikzset{xKSPAdaptivexkxRIVxboxplot/.style={automatically generated boxplot,fill=black!20,every path/.style={postaction={nomorepostaction,pattern=dots},}}}
+\tikzset{xKSPAdaptivexkxRVx/.style={automatically generated plot,violet,solid,mark=diamond}}
+\tikzset{xKSPAdaptivexkxRVxbar/.style={automatically generated bar plot,fill=violet!20,postaction={pattern=north east lines},}}
+\tikzset{xKSPAdaptivexkxRVxboxplot/.style={automatically generated boxplot,fill=violet!20,every path/.style={postaction={nomorepostaction,pattern=north east lines},}}}
+\tikzset{xKSPAdaptivexkxRVIx/.style={automatically generated plot,orange,dashed,mark=Mercedes star flipped}}
+\tikzset{xKSPAdaptivexkxRVIxbar/.style={automatically generated bar plot,fill=orange!20,postaction={pattern=vertical lines},}}
+\tikzset{xKSPAdaptivexkxRVIxboxplot/.style={automatically generated boxplot,fill=orange!20,every path/.style={postaction={nomorepostaction,pattern=vertical lines},}}}
+\tikzset{xKSPAdaptivexkxRVIIIx/.style={automatically generated plot,lightgray,dotted,mark=o}}
+\tikzset{xKSPAdaptivexkxRVIIIxbar/.style={automatically generated bar plot,fill=lightgray!20,postaction={pattern=horizontal lines},}}
+\tikzset{xKSPAdaptivexkxRVIIIxboxplot/.style={automatically generated boxplot,fill=lightgray!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\tikzset{xKSPAdaptivexkxRIRx/.style={automatically generated plot,pink,dash dot,mark=square}}
+\tikzset{xKSPAdaptivexkxRIRxbar/.style={automatically generated bar plot,fill=pink!20,postaction={pattern=grid},}}
+\tikzset{xKSPAdaptivexkxRIRxboxplot/.style={automatically generated boxplot,fill=pink!20,every path/.style={postaction={nomorepostaction,pattern=grid},}}}
+\def\xKSPAdaptivexkxRVIIIxtext{"KSPAdaptive k=8"}
+\def\xKSPAdaptivexkxRIIIxtext{"KSPAdaptive k=3"}
+\def\xKSPAdaptivexkxRVxtext{"KSPAdaptive k=5"}
+\def\xKSPAdaptivexkxRIVxtext{"KSPAdaptive k=4"}
+\def\xKSPAdaptivexkxRIIxtext{"KSPAdaptive k=2"}
+\def\xKSPAdaptivexkxRVIxtext{"KSPAdaptive k=6"}
+\def\xKSPAdaptivexkxRIxRandomizextext{"KSPAdaptive k=1 Randomize"}
+\def\xKSPAdaptivexkxRIRxtext{"KSPAdaptive k=10"}
+
+
+\newcommand\autor{Cantabrian Agile Modular Interconnection Open Simulator}
+\hypersetup{
+	unicode=false,
+	pdftoolbar=true,
+	pdfmenubar=true,
+	pdffitwindow=true,
+	pdftitle={\experimenttitle},
+	pdfauthor={\autor},
+	pdfsubject={},
+	pdfnewwindow=true,
+	pdfkeywords={},
+	pdfpagemode=None,
+	colorlinks=false,
+	linkcolor=red,
+	citecolor=green,
+	filecolor=magenta,
+	urlcolor=cyan,
+	pdfborder={0 0 0},
+}
+\begin{document}
+\pagestyle{myheadings}
+\markright{\experimentheader}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxuniformx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRIRIRIV-jainconsumption-xuniformx}%
+	\pgfplotslegendfromname{legend-pruebaxRIRIRIV-jainconsumption-xuniformx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxuniformx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRIRIRIV-jainconsumption-xuniformx,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xKSPAdaptivexkxRIxRandomizex] coordinates{(0.05,0.99362963) (0.1,0.9968037) (0.15,0.997804) (0.2,0.99841213) (0.25,0.99861807) (0.3,0.9986183) (0.35,0.998602) (0.4,0.9985958) (0.44999996,0.9985955) (0.5,0.9986138)};\addlegendentry{\xKSPAdaptivexkxRIxRandomizextext}
+\addplot[xKSPAdaptivexkxRIIx] coordinates{(0.05,0.99366766) (0.1,0.99682647) (0.15,0.9978389) (0.2,0.9984229) (0.25,0.99870974) (0.3,0.99893504) (0.35,0.9990335) (0.4,0.9990409) (0.44999996,0.999057) (0.5,0.9990805)};\addlegendentry{\xKSPAdaptivexkxRIIxtext}
+\addplot[xKSPAdaptivexkxRIIIx] coordinates{(0.05,0.99370676) (0.1,0.9967812) (0.15,0.9978325) (0.2,0.9984142) (0.25,0.9987212) (0.3,0.9989249) (0.35,0.9990616) (0.4,0.9991004) (0.44999996,0.9991042) (0.5,0.99913067)};\addlegendentry{\xKSPAdaptivexkxRIIIxtext}
+\addplot[xKSPAdaptivexkxRIVx] coordinates{(0.05,0.993725) (0.1,0.9968464) (0.15,0.9978295) (0.2,0.998384) (0.25,0.9987293) (0.3,0.99891585) (0.35,0.9990732) (0.4,0.9991417) (0.44999996,0.9991617) (0.5,0.9991301)};\addlegendentry{\xKSPAdaptivexkxRIVxtext}
+\addplot[xKSPAdaptivexkxRVx] coordinates{(0.05,0.9937475) (0.1,0.9967546) (0.15,0.99781847) (0.2,0.99841315) (0.25,0.99873924) (0.3,0.99892825) (0.35,0.99907875) (0.4,0.9991386) (0.44999996,0.9991944) (0.5,0.9991606)};\addlegendentry{\xKSPAdaptivexkxRVxtext}
+\addplot[xKSPAdaptivexkxRVIx] coordinates{(0.05,0.9937401) (0.1,0.9968228) (0.15,0.9978571) (0.2,0.99840087) (0.25,0.99872035) (0.3,0.99891454) (0.35,0.99906063) (0.4,0.9991677) (0.44999996,0.9991835) (0.5,0.99918723)};\addlegendentry{\xKSPAdaptivexkxRVIxtext}
+\addplot[xKSPAdaptivexkxRVIIIx] coordinates{(0.05,0.993901) (0.1,0.9968907) (0.15,0.9978828) (0.2,0.998424) (0.25,0.99872404) (0.3,0.99895906) (0.35,0.99906904) (0.4,0.9991915) (0.44999996,0.9992086) (0.5,0.9991963)};\addlegendentry{\xKSPAdaptivexkxRVIIIxtext}
+\addplot[xKSPAdaptivexkxRIRx] coordinates{(0.05,0.9939484) (0.1,0.99687296) (0.15,0.99787146) (0.2,0.9984067) (0.25,0.99872327) (0.3,0.998916) (0.35,0.9990773) (0.4,0.9991906) (0.44999996,0.99922085) (0.5,0.9992035)};\addlegendentry{\xKSPAdaptivexkxRIRxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 0
+	%\end{center}
+	\caption{\captionprologue "uniform"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxrandomxserverxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRIRIRIV-jainconsumption-xrandomxserverxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRIRIRIV-jainconsumption-xrandomxserverxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxrandomxserverxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRIRIRIV-jainconsumption-xrandomxserverxpermutationx,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xKSPAdaptivexkxRIxRandomizex] coordinates{(0.05,0.9917185) (0.1,0.99406004) (0.15,0.97923785) (0.2,0.94697124) +- (0,0.007474025) (0.25,0.90826756) +- (0,0.0092807505) (0.3,0.8796976) +- (0,0.009323604) (0.35,0.84577304) +- (0,0.008889585) (0.4,0.8125232) +- (0,0.010205444) (0.44999996,0.781363) +- (0.000000036500243,0.009954701) (0.5,0.7586705) +- (0,0.010138601)};\addlegendentry{\xKSPAdaptivexkxRIxRandomizextext}
+\addplot[xKSPAdaptivexkxRIIx] coordinates{(0.05,0.9916773) (0.1,0.9949975) (0.15,0.9960161) (0.2,0.99643326) (0.25,0.9924369) (0.3,0.96257305) (0.35,0.926795) (0.4,0.89738685) (0.44999996,0.8718993) (0.5,0.8533564)};\addlegendentry{\xKSPAdaptivexkxRIIxtext}
+\addplot[xKSPAdaptivexkxRIIIx] coordinates{(0.05,0.9917825) (0.1,0.9949449) (0.15,0.99597853) (0.2,0.99661016) (0.25,0.99691314) (0.3,0.9953746) (0.35,0.9633422) (0.4,0.92916125) (0.44999996,0.89949423) (0.5,0.87886137)};\addlegendentry{\xKSPAdaptivexkxRIIIxtext}
+\addplot[xKSPAdaptivexkxRIVx] coordinates{(0.05,0.99199533) (0.1,0.9950154) (0.15,0.996063) (0.2,0.99654967) (0.25,0.9968795) (0.3,0.9970258) (0.35,0.97556925) (0.4,0.93845963) (0.44999996,0.908858) (0.5,0.8903916)};\addlegendentry{\xKSPAdaptivexkxRIVxtext}
+\addplot[xKSPAdaptivexkxRVx] coordinates{(0.05,0.9918957) (0.1,0.9950113) (0.15,0.9959607) (0.2,0.9965686) (0.25,0.9968867) (0.3,0.99714905) (0.35,0.9879233) (0.4,0.9522803) (0.44999996,0.9216461) (0.5,0.8901841)};\addlegendentry{\xKSPAdaptivexkxRVxtext}
+\addplot[xKSPAdaptivexkxRVIx] coordinates{(0.05,0.99189395) (0.1,0.9949905) (0.15,0.99601483) (0.2,0.99651814) (0.25,0.99685997) (0.3,0.9970885) (0.35,0.9950805) (0.4,0.9577431) (0.44999996,0.9181487) +- (0.000000036500243,0.006010249) (0.5,0.8866179) +- (0,0.012728136)};\addlegendentry{\xKSPAdaptivexkxRVIxtext}
+\addplot[xKSPAdaptivexkxRVIIIx] coordinates{(0.05,0.9917) (0.1,0.99493724) (0.15,0.9960926) (0.2,0.9966107) (0.25,0.99687177) (0.3,0.9971328) (0.35,0.99728364) (0.4,0.9686435) (0.44999996,0.92256695) (0.5,0.88825727) +- (0,0.0064469427)};\addlegendentry{\xKSPAdaptivexkxRVIIIxtext}
+\addplot[xKSPAdaptivexkxRIRx] coordinates{(0.05,0.9919834) (0.1,0.99498105) (0.15,0.99598646) (0.2,0.9965694) (0.25,0.9969334) (0.3,0.9970932) (0.35,0.99724156) (0.4,0.97637916) (0.44999996,0.94280094) (0.5,0.9047904) +- (0,0.009804404)};\addlegendentry{\xKSPAdaptivexkxRIRxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 0
+	%\end{center}
+	\caption{\captionprologue "random server permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxrandomxswitchxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRIRIRIV-jainconsumption-xrandomxswitchxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRIRIRIV-jainconsumption-xrandomxswitchxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxrandomxswitchxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRIRIRIV-jainconsumption-xrandomxswitchxpermutationx,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xKSPAdaptivexkxRIxRandomizex] coordinates{(0.05,0.9781513) (0.1,0.9781634) (0.15,0.9780464) (0.2,0.9781451) (0.25,0.9781451) (0.3,0.9784155) (0.35,0.9779382) (0.4,0.9778485) (0.44999996,0.97809935) (0.5,0.97839856)};\addlegendentry{\xKSPAdaptivexkxRIxRandomizextext}
+\addplot[xKSPAdaptivexkxRIIx] coordinates{(0.05,0.98296124) (0.1,0.9837709) (0.15,0.98359364) (0.2,0.98370457) (0.25,0.98376423) (0.3,0.98360485) (0.35,0.9837896) (0.4,0.98366696) (0.44999996,0.98371714) (0.5,0.9835221)};\addlegendentry{\xKSPAdaptivexkxRIIxtext}
+\addplot[xKSPAdaptivexkxRIIIx] coordinates{(0.05,0.9826364) (0.1,0.9857154) (0.15,0.98547345) (0.2,0.98549706) (0.25,0.98558134) (0.3,0.9855461) (0.35,0.98561984) (0.4,0.9855074) (0.44999996,0.9855316) (0.5,0.98552203)};\addlegendentry{\xKSPAdaptivexkxRIIIxtext}
+\addplot[xKSPAdaptivexkxRIVx] coordinates{(0.05,0.98251706) (0.1,0.98519254) (0.15,0.9850719) (0.2,0.9850259) (0.25,0.98513126) (0.3,0.9851759) (0.35,0.9850926) (0.4,0.98510075) (0.44999996,0.98509264) (0.5,0.985043)};\addlegendentry{\xKSPAdaptivexkxRIVxtext}
+\addplot[xKSPAdaptivexkxRVx] coordinates{(0.05,0.98261243) (0.1,0.98577386) (0.15,0.9856326) (0.2,0.9853589) (0.25,0.98526025) (0.3,0.9853337) (0.35,0.98528475) (0.4,0.9852802) (0.44999996,0.9853181) (0.5,0.98531777)};\addlegendentry{\xKSPAdaptivexkxRVxtext}
+\addplot[xKSPAdaptivexkxRVIx] coordinates{(0.05,0.98255587) (0.1,0.9857602) (0.15,0.985183) (0.2,0.9829628) (0.25,0.9829426) (0.3,0.9829604) (0.35,0.9829991) (0.4,0.98298836) (0.44999996,0.98294216) (0.5,0.983026)};\addlegendentry{\xKSPAdaptivexkxRVIxtext}
+\addplot[xKSPAdaptivexkxRVIIIx] coordinates{(0.05,0.98260975) (0.1,0.98570776) (0.15,0.9858597) (0.2,0.975676) (0.25,0.96910435) (0.3,0.96917033) (0.35,0.9692206) (0.4,0.9691635) (0.44999996,0.9691322) (0.5,0.96913844)};\addlegendentry{\xKSPAdaptivexkxRVIIIxtext}
+\addplot[xKSPAdaptivexkxRIRx] coordinates{(0.05,0.9824514) (0.1,0.98573285) (0.15,0.98673767) (0.2,0.98008746) (0.25,0.965421) (0.3,0.9620149) (0.35,0.9620475) (0.4,0.96176213) (0.44999996,0.96191233) (0.5,0.96187997)};\addlegendentry{\xKSPAdaptivexkxRIRxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 0
+	%\end{center}
+	\caption{\captionprologue "random switch permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxfixedxrandomxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRIRIRIV-jainconsumption-xfixedxrandomxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRIRIRIV-jainconsumption-xfixedxrandomxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRIRIRIV-jainconsumption-selectorxfixedxrandomxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRIRIRIV-jainconsumption-xfixedxrandomxpermutationx,
+		title={"fixed random permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xKSPAdaptivexkxRIxRandomizex] coordinates{(0.05,0.5131363) (0.1,0.5143602) (0.15,0.5170677) (0.2,0.51453906) (0.25,0.5124576) +- (0,0.006933912) (0.3,0.5111078) +- (0,0.008111938) (0.35,0.50873685) +- (0,0.008318062) (0.4,0.5055699) +- (0,0.008118493) (0.44999996,0.5025439) +- (0.000000036500243,0.007839602) (0.5,0.49983096) +- (0,0.0069727837)};\addlegendentry{\xKSPAdaptivexkxRIxRandomizextext}
+\addplot[xKSPAdaptivexkxRIIx] coordinates{(0.05,0.51389915) (0.1,0.5142279) (0.15,0.5248521) (0.2,0.53038) (0.25,0.52880794) (0.3,0.525701) (0.35,0.52265024) (0.4,0.519158) (0.44999996,0.516038) (0.5,0.5138402)};\addlegendentry{\xKSPAdaptivexkxRIIxtext}
+\addplot[xKSPAdaptivexkxRIIIx] coordinates{(0.05,0.51399714) (0.1,0.5149753) (0.15,0.5255299) (0.2,0.5302785) (0.25,0.52651334) (0.3,0.5213456) (0.35,0.51842165) (0.4,0.515157) (0.44999996,0.5125288) (0.5,0.5113321)};\addlegendentry{\xKSPAdaptivexkxRIIIxtext}
+\addplot[xKSPAdaptivexkxRIVx] coordinates{(0.05,0.513908) (0.1,0.5141012) (0.15,0.52573085) (0.2,0.52682406) (0.25,0.51953954) (0.3,0.5145799) (0.35,0.5123114) (0.4,0.509464) (0.44999996,0.5073223) (0.5,0.5066485)};\addlegendentry{\xKSPAdaptivexkxRIVxtext}
+\addplot[xKSPAdaptivexkxRVx] coordinates{(0.05,0.5139482) (0.1,0.5147108) (0.15,0.5245014) (0.2,0.5195315) (0.25,0.5107064) (0.3,0.5064382) (0.35,0.50209063) (0.4,0.5005529) (0.44999996,0.4986442) (0.5,0.49739203)};\addlegendentry{\xKSPAdaptivexkxRVxtext}
+\addplot[xKSPAdaptivexkxRVIx] coordinates{(0.05,0.51337963) (0.1,0.5150891) (0.15,0.52285653) (0.2,0.5104861) (0.25,0.5023139) (0.3,0.49791217) (0.35,0.4964777) (0.4,0.49487877) (0.44999996,0.49306226) (0.5,0.49340448) +- (0,0.005118758)};\addlegendentry{\xKSPAdaptivexkxRVIxtext}
+\addplot[xKSPAdaptivexkxRVIIIx] coordinates{(0.05,0.5138034) (0.1,0.5143848) (0.15,0.5172102) (0.2,0.50089127) (0.25,0.4879926) (0.3,0.48589602) (0.35,0.47929677) (0.4,0.4760858) (0.44999996,0.47576192) (0.5,0.47558543)};\addlegendentry{\xKSPAdaptivexkxRVIIIxtext}
+\addplot[xKSPAdaptivexkxRIRx] coordinates{(0.05,0.5141941) (0.1,0.51599) (0.15,0.51452106) (0.2,0.4941956) (0.25,0.48310018) +- (0,0.005720611) (0.3,0.48122907) (0.35,0.4768453) (0.4,0.4735744) (0.44999996,0.46972072) (0.5,0.4741691)};\addlegendentry{\xKSPAdaptivexkxRIRxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random permutation" - 0
+	%\end{center}
+	\caption{\captionprologue "fixed random permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\clearpage\tiny
+The following versions used in the simulations.\\\begin{itemize}
+\item heads/cristina-dev-245747119a40efdeedee5963a499578dad23cd40(0.6.3)
+\end{itemize}
+\sloppy\tt \textit{Configuration}\{
+\newline\mbox{}\hskip 1em {\bf{random\_seed}}: {\bf ![} 42, 935, 128643 {\bf]},
+\newline\mbox{}\hskip 1em {\bf{warmup}}: 20000,
+\newline\mbox{}\hskip 1em {\bf{measured}}: 50000,
+\newline\mbox{}\hskip 1em {\bf{general\_frequency\_divisor}}: 2,
+\newline\mbox{}\hskip 1em {\bf{topology}}: \textit{MultiStage}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{stages}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{ExplicitStageFile}\{ {\bf{filename}}: "\verb|/gpfs/users/uc21019/simulaciones/rfc_36_1.txt|" \}],
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{servers\_per\_leaf}}: 18,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|imported RFC(36,1620)|"\},
+\newline\mbox{}\hskip 1em {\bf{traffic}}: \textit{HomogeneousTraffic}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{pattern}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Uniform}\{ {\bf{legend\_name}}: "\verb|uniform|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500, {\bf{legend\_name}}: "\verb|random server permutation|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{CartesianTransform}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{sides}}: [ 18, 90 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{patterns}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{Identity},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500 \}],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|random switch permutation|"\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{FixedRandom}\{ {\bf{seed}}: 500, {\bf{legend\_name}}: "\verb|fixed random permutation|" \}{\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{servers}}: 1620,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{load}}: {\bf ![} 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5 {\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{message\_size}}: 16\},
+\newline\mbox{}\hskip 1em {\bf{maximum\_packet\_size}}: 16,
+\newline\mbox{}\hskip 1em {\bf{router}}: \textit{InputOutput}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channels}}: 2,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channel\_policies}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{MapHop}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{hop\_to\_policy}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\}]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{LowestSinghWeight}\{ {\bf{extra\_congestion}}: 16, {\bf{extra\_distance}}: 0, {\bf{aggregate}}: false, {\bf{use\_internal\_space}}: true, {\bf{use\_neighbour\_space}}: true, {\bf{use\_estimation}}: true \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{EnforceFlowControl},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Random}],
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allocator}}: \textit{Random},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{buffer\_size}}: 128,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{bubble}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{flit\_size}}: 16,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{intransit\_priority}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allow\_request\_busy\_port}}: true,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{output\_buffer\_size}}: 64,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_frequency\_divisor}}: 1,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_delay}}: 2\},
+\newline\mbox{}\hskip 1em {\bf{routing}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 1, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 1, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=1 Randomize|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 2, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 2, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=2|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 3, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 3, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=3|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 4, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 4, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=4|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 5, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 5, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=5|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 6, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 6, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=6|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 8, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 8, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=8|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 10, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 10, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|KSPAdaptive k=10|" \}{\bf]},
+\newline\mbox{}\hskip 1em {\bf{link\_classes}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \}],
+\newline\mbox{}\hskip 1em {\bf{launch\_configurations}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{Slurm}\{ {\bf{job\_pack\_size}}: 1, {\bf{time}}: "\verb|3-00:00:00|" \}]\}
+\end{document}
+

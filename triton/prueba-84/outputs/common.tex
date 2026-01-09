@@ -1,0 +1,761 @@
+
+%% -- common pgfplots prelude --
+\newenvironment{experimentfigure}{\begin{figure}[H]\tikzexternalenable}{\tikzexternaldisable\end{figure}}
+%\newenvironment{experimentfigure}{\begin{figure*}}{\end{figure*}}
+\newcommand{\kindseparator}{\hskip 0ex{}}
+\pgfplotsset{compat=newest}
+\makeatletter
+%required for fill plus pattern on boxplot
+\tikzset{nomorepostaction/.code=\let\tikz@postactions\pgfutil@empty}
+\makeatother
+\pgfplotsset{minor grid style={dashed,very thin, color=blue!15}}
+\pgfplotsset{major grid style={very thin, color=black!30}}
+\pgfplotsset{
+	automatically generated axis/.style={
+		%default: height=207pt, width=240pt. 240:207 ~~ 7:6
+		%height=115pt,%may fit 3figures with 1 line caption
+		height=105pt,%may fit 3figures with 2 line caption
+		width=174pt,
+		scaled ticks=false,
+		xticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	automatically generated symbolic/.style={
+		height=105pt,
+		width=500pt,
+		xticklabel style={font=\tiny,rotate=90},
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	first kind/.style={
+		%The first axis on each line of plots
+		%legend style={overlay,at={(0.50,1.05)},anchor=south,font=\scriptsize,fill=none},
+		%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize,fill=none},
+		%legend style={at={($(axis description cs:0.00,1.01)!(current page.center)!(axis description cs:1.00,1.01)$)},anchor=south,font=\scriptsize,fill=none},
+		legend style={font=\scriptsize,fill=none},
+		legend columns=2,legend cell align=left,
+	},
+	posterior kind/.style={
+		%Axis following the first on each line of plots
+		%legend style={at={(0.50,1.05)},overlay,anchor=south,font=\tiny,fill=none},
+		legend style={draw=none},
+	},
+}
+\def\timetickcode{%
+	%\pgfkeys{/pgf/fpu}%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfkeys{/pgf/fpu=true}%
+	\pgfmathparse{\tick}%
+	%\typeout{tick=\tick, math=\pgfmathresult}%
+	\edef\tmp{\pgfmathresult}%
+	%\pgfmathsetmacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=false}%
+	%\pgfmathtruncatemacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=true}%
+	%\typeout{total seconds=\tmp}%
+	%\pgfmathparse{\tmp/60}\typeout{tmp/60=\pgfmathresult}%
+	%\pgfmathparse{floor(\tmp/60)}\typeout{floor(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{round(\tmp/60)}\typeout{round(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{int(\tmp/60)}\typeout{int(tmp/60)=\pgfmathresult}%
+	\pgfmathtruncatemacro\seconds{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated seconds=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \seconds)/60}%
+	%\typeout{total minutes=\tmp}%
+	%\pgfmathtruncatemacro\minutes{Mod(\tmp,60)}%
+	\pgfmathtruncatemacro\minutes{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated minutes=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \minutes)/60}%
+	%\typeout{total hours=\tmp}%
+	%\pgfmathtruncatemacro\hours{Mod(\tmp,24)}%
+	\pgfmathtruncatemacro\hours{\tmp-24*floor(\tmp/24)}%
+	%\typeout{truncated hours=\hours}%
+	\pgfmathtruncatemacro\days{(\tmp - \hours)/24}%
+	%{\tiny\days-\hours:\minutes:\seconds}%
+	\ifnum\days=0%
+		{\tiny\hours:\minutes:\seconds}%
+	\else%
+		{\tiny\days-\hours:\minutes}%
+	\fi%
+	%{\tiny\tick}%
+}
+\def\memorytickcode{%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfmathprintnumber[sci,sci zerofill,precision=1]{\tick}%
+	\pgfmathtruncatemacro\unitcase{log2(\tick+0.001)/10+1.1}%We add a byte to keep the log2 sensible.
+	%\pgfmathfloatifflags{}
+	\pgfmathparse{\tick / pow(1024,\unitcase-1)}%
+	\pgfmathprintnumber{\pgfmathresult}%
+	\ifcase\unitcase B%0
+		\or KB%1
+		\or MB%2
+		\or GB%3
+		\or TB%4
+		\else +1024,\pgfmathprintnumber{unitcase}B%
+	\fi%
+}
+\tikzset{
+	automatically generated plot/.style={
+		%/pgfplots/error bars/.cd,error bar style={ultra thick},x dir=both, y dir=both,
+		/pgfplots/error bars/x dir=both,
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/x explicit,
+		/pgfplots/error bars/y explicit,
+		/pgfplots/error bars/error bar style={ultra thin,solid},
+		/tikz/mark options={solid},
+	},
+	automatically generated bar plot/.style={
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/y explicit,
+	},
+	automatically generated boxplot/.style={
+		%/pgfplots/boxplot={
+		%	box extend=0.1,
+		%	every average/.style={/tikz/mark=*},
+		%},
+	},
+	%/pgf/images/aux in dpth=true,
+	x time ticks/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\timetickcode},
+	},
+	y time ticks/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\timetickcode}
+	},
+	x memory ticks from kilobytes/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\memorytickcode}
+	},
+	y memory ticks from kilobytes/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\memorytickcode}
+	},
+}
+\bgroup
+
+%% -- experiment-local prelude
+\newcommand\captionprologue{X: }
+\newcommand\experimenttitle{prueba-84/common.pdf (all 150 done)}
+\newcommand\experimentheader{\tiny prueba-84:common.pdf (all 150 done)\\pdflatex on \today\\version=heads/cristina-fusionada-dirty-a5b9df05b430f17a72b14eabac2b4ce9ae74ee74(0.6.3)}
+\tikzset{xShortestx/.style={automatically generated plot,red,solid,mark=o}}
+\tikzset{xShortestxbar/.style={automatically generated bar plot,fill=red!20,postaction={pattern=horizontal lines},}}
+\tikzset{xShortestxboxplot/.style={automatically generated boxplot,fill=red!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\def\xShortestxtext{"Shortest"}
+
+%% -- henceafter the data
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxuniformx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRIV-common-xuniformx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRIV-common-xuniformx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxuniformx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRIV-common-xuniformx,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.09993404) (0.2,0.20000839) (0.3,0.3000394) (0.4,0.40005836) (0.5,0.500107) (0.6,0.60010886) (0.7,0.7002085) (0.8,0.80003685) (0.8999999,0.86315733) (1,0.8644077)};\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxuniformx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.09993404,25.653246) (0.20000839,29.92846) (0.3000394,35.448643) (0.40005836,42.82999) (0.500107,53.212402) (0.60010886,68.769226) (0.7002085,95.214745) (0.80003685,156.43785) (0.86315733,506.82724) (0.8644077,691.2422)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxuniformx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.99368143) (0.2,0.9968439) (0.3,0.99789935) (0.4,0.9984236) (0.5,0.99874496) (0.6,0.9989524) (0.7,0.9991076) (0.8,0.9992235) (0.8999999,0.9986348) (1,0.9979174)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxuniformx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0,0.0015371551) (1,0) (2,0.9984629)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 3
+	%\end{center}
+	\caption{\captionprologue "uniform"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxserverxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRIV-common-xrandomxserverxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRIV-common-xrandomxserverxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxserverxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRIV-common-xrandomxserverxpermutationx,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.09992827) (0.2,0.19971591) (0.3,0.28944197) (0.4,0.35203293) (0.5,0.40131304) (0.6,0.4210188) (0.7,0.43932357) (0.8,0.45563436) (0.8999999,0.47062263) (1,0.4824096)};\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxserverxpermutationx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.09992827,25.423903) (0.19971591,57.046856) (0.28944197,385.45874) (0.35203293,910.071) (0.40131304,1118.3485) (0.4210188,1444.7621) (0.43932357,1458.7152) (0.45563436,1468.7715) (0.47062263,1464.1198) (0.4824096,1470.2876)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxserverxpermutationx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.9935574) (0.2,0.99648255) (0.3,0.9888368) (0.4,0.96484756) (0.5,0.9298317) (0.6,0.9071913) (0.7,0.8768473) (0.8,0.8446204) (0.8999999,0.8156433) (1,0.7926255)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxserverxpermutationx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0,0.0024385427) (1,0) (2,0.99756145)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 3
+	%\end{center}
+	\caption{\captionprologue "random server permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxswitchxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRIV-common-xrandomxswitchxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRIV-common-xrandomxswitchxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxswitchxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRIV-common-xrandomxswitchxpermutationx,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.055631716) (0.2,0.055790354) (0.3,0.05595137) (0.4,0.056113172) (0.5,0.05628392) (0.6,0.05644076) (0.7,0.05660582) (0.8,0.05677007) (0.8999999,0.056926906) (1,0.05705325)};\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxswitchxpermutationx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.055631716,8694.287) (0.055790354,10410.509) (0.05595137,10617.887) (0.056113172,10670.696) (0.05628392,10678.926) (0.05644076,10675.247) (0.05660582,10659.747) (0.05677007,10641.461) (0.056926906,10622.106) (0.05705325,10609.787)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxswitchxpermutationx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.98796326) (0.2,0.97884065) (0.3,0.96023726) (0.4,0.9333854) (0.5,0.8980823) (0.6,0.86096114) (0.7,0.8185458) (0.8,0.77444863) (0.8999999,0.7318838) (1,0.6977453)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxrandomxswitchxpermutationx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0,0) (1,0) (2,1)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 3
+	%\end{center}
+	\caption{\captionprologue "random switch permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxfixedxrandomx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRIV-common-xfixedxrandomx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRIV-common-xfixedxrandomx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxfixedxrandomx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRIV-common-xfixedxrandomx,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.09994104) (0.2,0.19917487) (0.3,0.2763516) (0.4,0.31898236) (0.5,0.34863475) (0.6,0.36070874) (0.7,0.37078905) (0.8,0.3783675) (0.8999999,0.3844247) (1,0.3881259)};\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxfixedxrandomx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.09994104,26.730745) (0.19917487,102.13607) (0.2763516,814.2601) (0.31898236,1551.1781) (0.34863475,1829.8896) (0.36070874,2124.9802) (0.37078905,2176.3862) (0.3783675,2223.887) (0.3844247,2258.6287) (0.3881259,2272.116)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxfixedxrandomx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.99364275) (0.2,0.99612284) (0.3,0.97497445) (0.4,0.932354) (0.5,0.8866175) (0.6,0.8590636) (0.7,0.828403) (0.8,0.7979924) (0.8999999,0.77481586) (1,0.7578261)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxfixedxrandomx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0,0.0026755307) (1,0) (2,0.9973244)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 3
+	%\end{center}
+	\caption{\captionprologue "fixed random"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxbipartitexproductx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRIV-common-xbipartitexproductx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRIV-common-xbipartitexproductx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxbipartitexproductx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRIV-common-xbipartitexproductx,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.099957205) (0.2,0.20000134) (0.3,0.30003515) (0.4,0.4000273) (0.5,0.5000763) (0.6,0.6000692) (0.7,0.70007914) (0.8,0.8000025) (0.8999999,0.8628954) (1,0.8641541)};\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxbipartitexproductx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.099957205,25.637964) (0.20000134,29.894438) (0.30003515,35.40836) (0.4000273,42.753178) (0.5000763,53.094067) (0.6000692,68.63683) (0.70007914,95.06228) (0.8000025,156.45146) (0.8628954,505.52847) (0.8641541,689.4746)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxbipartitexproductx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0.1,0.9936088) (0.2,0.9968462) (0.3,0.99786395) (0.4,0.9984352) (0.5,0.9987437) (0.6,0.99896675) (0.7,0.999113) (0.8,0.9992244) (0.8999999,0.9986481) (1,0.99793655)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRIV-common-selectorxbipartitexproductx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xShortestx] coordinates{(0,0) (1,0) (2,1)};%\addlegendentry{\xShortestxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 3
+	%\end{center}
+	\caption{\captionprologue "bipartite product"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\egroup
+

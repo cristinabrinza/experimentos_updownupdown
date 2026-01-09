@@ -1,0 +1,608 @@
+
+\documentclass[a4paper, 12pt, fleqn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{amsthm}
+\usepackage{color}
+
+%\usepackage[cm]{fullpage}
+\usepackage[paper=a4paper,margin=1cm,includehead=true]{geometry}
+
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usetikzlibrary{calc,external,patterns}
+\usepgfplotslibrary{statistics}%for boxplots
+\tikzexternaldisable
+\ifnum\pdfshellescape=1
+% -shell-escape is enabled. We may generate figures.
+\tikzexternalize
+\else
+% -shell-escape is disabled (or 2=restricted?). We cannot generate figures, but we may read them.
+\tikzexternalize[
+	mode=graphics if exists,% does not require -shell-escape, does not generate figures but uses them if available
+]
+\fi
+
+\usepackage[bookmarks=true]{hyperref}
+
+
+%% -- common pgfplots prelude --
+\newenvironment{experimentfigure}{\begin{figure}[H]\tikzexternalenable}{\tikzexternaldisable\end{figure}}
+%\newenvironment{experimentfigure}{\begin{figure*}}{\end{figure*}}
+\newcommand{\kindseparator}{\hskip 0ex{}}
+\pgfplotsset{compat=newest}
+\makeatletter
+%required for fill plus pattern on boxplot
+\tikzset{nomorepostaction/.code=\let\tikz@postactions\pgfutil@empty}
+\makeatother
+\pgfplotsset{minor grid style={dashed,very thin, color=blue!15}}
+\pgfplotsset{major grid style={very thin, color=black!30}}
+\pgfplotsset{
+	automatically generated axis/.style={
+		%default: height=207pt, width=240pt. 240:207 ~~ 7:6
+		%height=115pt,%may fit 3figures with 1 line caption
+		height=105pt,%may fit 3figures with 2 line caption
+		width=174pt,
+		scaled ticks=false,
+		xticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	automatically generated symbolic/.style={
+		height=105pt,
+		width=500pt,
+		xticklabel style={font=\tiny,rotate=90},
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	first kind/.style={
+		%The first axis on each line of plots
+		%legend style={overlay,at={(0.50,1.05)},anchor=south,font=\scriptsize,fill=none},
+		%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize,fill=none},
+		%legend style={at={($(axis description cs:0.00,1.01)!(current page.center)!(axis description cs:1.00,1.01)$)},anchor=south,font=\scriptsize,fill=none},
+		legend style={font=\scriptsize,fill=none},
+		legend columns=2,legend cell align=left,
+	},
+	posterior kind/.style={
+		%Axis following the first on each line of plots
+		%legend style={at={(0.50,1.05)},overlay,anchor=south,font=\tiny,fill=none},
+		legend style={draw=none},
+	},
+}
+\def\timetickcode{%
+	%\pgfkeys{/pgf/fpu}%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfkeys{/pgf/fpu=true}%
+	\pgfmathparse{\tick}%
+	%\typeout{tick=\tick, math=\pgfmathresult}%
+	\edef\tmp{\pgfmathresult}%
+	%\pgfmathsetmacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=false}%
+	%\pgfmathtruncatemacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=true}%
+	%\typeout{total seconds=\tmp}%
+	%\pgfmathparse{\tmp/60}\typeout{tmp/60=\pgfmathresult}%
+	%\pgfmathparse{floor(\tmp/60)}\typeout{floor(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{round(\tmp/60)}\typeout{round(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{int(\tmp/60)}\typeout{int(tmp/60)=\pgfmathresult}%
+	\pgfmathtruncatemacro\seconds{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated seconds=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \seconds)/60}%
+	%\typeout{total minutes=\tmp}%
+	%\pgfmathtruncatemacro\minutes{Mod(\tmp,60)}%
+	\pgfmathtruncatemacro\minutes{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated minutes=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \minutes)/60}%
+	%\typeout{total hours=\tmp}%
+	%\pgfmathtruncatemacro\hours{Mod(\tmp,24)}%
+	\pgfmathtruncatemacro\hours{\tmp-24*floor(\tmp/24)}%
+	%\typeout{truncated hours=\hours}%
+	\pgfmathtruncatemacro\days{(\tmp - \hours)/24}%
+	%{\tiny\days-\hours:\minutes:\seconds}%
+	\ifnum\days=0%
+		{\tiny\hours:\minutes:\seconds}%
+	\else%
+		{\tiny\days-\hours:\minutes}%
+	\fi%
+	%{\tiny\tick}%
+}
+\def\memorytickcode{%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfmathprintnumber[sci,sci zerofill,precision=1]{\tick}%
+	\pgfmathtruncatemacro\unitcase{log2(\tick+0.001)/10+1.1}%We add a byte to keep the log2 sensible.
+	%\pgfmathfloatifflags{}
+	\pgfmathparse{\tick / pow(1024,\unitcase-1)}%
+	\pgfmathprintnumber{\pgfmathresult}%
+	\ifcase\unitcase B%0
+		\or KB%1
+		\or MB%2
+		\or GB%3
+		\or TB%4
+		\else +1024,\pgfmathprintnumber{unitcase}B%
+	\fi%
+}
+\tikzset{
+	automatically generated plot/.style={
+		%/pgfplots/error bars/.cd,error bar style={ultra thick},x dir=both, y dir=both,
+		/pgfplots/error bars/x dir=both,
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/x explicit,
+		/pgfplots/error bars/y explicit,
+		/pgfplots/error bars/error bar style={ultra thin,solid},
+		/tikz/mark options={solid},
+	},
+	automatically generated bar plot/.style={
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/y explicit,
+	},
+	automatically generated boxplot/.style={
+		%/pgfplots/boxplot={
+		%	box extend=0.1,
+		%	every average/.style={/tikz/mark=*},
+		%},
+	},
+	%/pgf/images/aux in dpth=true,
+	x time ticks/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\timetickcode},
+	},
+	y time ticks/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\timetickcode}
+	},
+	x memory ticks from kilobytes/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\memorytickcode}
+	},
+	y memory ticks from kilobytes/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\memorytickcode}
+	},
+}
+
+
+%% -- experiment-local prelude
+\newcommand\captionprologue{X: }
+\newcommand\experimenttitle{prueba-88/log_hop_histogram.pdf (all 120 done)}
+\newcommand\experimentheader{\tiny prueba-88:log\_hop\_histogram.pdf (all 120 done)\\pdflatex on \today\\version=heads/cristina-fusionada-dirty-a5b9df05b430f17a72b14eabac2b4ce9ae74ee74(0.6.3)}
+\tikzset{xPolarizedx/.style={automatically generated plot,red,solid,mark=o}}
+\tikzset{xPolarizedxbar/.style={automatically generated bar plot,fill=red!20,postaction={pattern=horizontal lines},}}
+\tikzset{xPolarizedxboxplot/.style={automatically generated boxplot,fill=red!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\def\xPolarizedxtext{"Polarized"}
+
+
+\newcommand\autor{Cantabrian Agile Modular Interconnection Open Simulator}
+\hypersetup{
+	unicode=false,
+	pdftoolbar=true,
+	pdfmenubar=true,
+	pdffitwindow=true,
+	pdftitle={\experimenttitle},
+	pdfauthor={\autor},
+	pdfsubject={},
+	pdfnewwindow=true,
+	pdfkeywords={},
+	pdfpagemode=None,
+	colorlinks=false,
+	linkcolor=red,
+	citecolor=green,
+	filecolor=magenta,
+	urlcolor=cyan,
+	pdfborder={0 0 0},
+}
+\begin{document}
+\pagestyle{myheadings}
+\markright{\experimentheader}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxuniformxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxuniformxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"uniform", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=43] coordinates{(0,0.14221442) +- (0,0.102459766) (1,0) (2,0.24825828) +- (0,0.18789865) (3,0) (4,0.10456485) +- (0,0.051594492) (5,0) (6,0.09688907) +- (0,0.04105578) (7,0) (8,0.06505304) +- (0,0.021801963) (9,0) (10,0.037897907) (11,0) (12,0.019541385) (13,0) (14,0.012283924) (15,0) (16,0.01156606) (17,0) (18,0.013282464) (19,0) (20,0.012960448) (21,0) (22,0.01285495) (23,0) (24,0.012217919) (25,0) (26,0.010788662) (27,0) (28,0.012132433) (29,0) (30,0.010954437) (31,0) (32,0.010745139) (33,0) (34,0.009696052) (35,0) (36,0.009582414) (37,0) (38,0.009805819) (39,0) (40,0.011331025) (41,0) (42,0.008646499) (43,0) (44,0.009523672) (45,0) (46,0.008249073) (47,0) (48,0.009517223) (49,0) (50,0.009019523) (51,0) (52,0.008248853) (53,0) (54,0.007859934) (55,0) (56,0.008116462) (57,0) (58,0.00725012) (59,0) (60,0.008088573) (61,0) (62,0.00886419) (63,0) (64,0.0068651927) (65,0) (66,0.007168958) (67,0) (68,0.0070796446) (69,0) (70,0.008081448) (71,0) (72,0.008499163) (73,0) (74,0.006382345) (75,0) (76,0.006317148) (77,0) (78,0.0054087667) (79,0) (80,0.0066417665) (81,0) (82,0.0049489713) (83,0) (84,0.0053378856) (85,0) (86,0.004493632) (87,0) (88,0.004622937) (89,0) (90,0.0053833225) (91,0) (92,0.0059553217) (93,0) (94,0.004452861) (95,0) (96,0.0032866693) (97,0) (98,0.003891742) (99,0) (100,0.005108511) (101,0) (102,0.0050275708) (103,0) (104,0.006378828) (105,0) (106,0.005265608) (107,0) (108,0.0033243115) (109,0) (110,0.0047781626) (111,0) (112,0.003649428) (113,0) (114,0.0034700749) (115,0) (116,0.0035412775) (117,0) (118,0.0037403149) (119,0) (120,0.003515706) (121,0) (122,0.0030718066) (123,0) (124,0.0031136584) (125,0) (126,0.0017998794) (127,0) (128,0.002441449) (129,0) (130,0.0026307474) (131,0) (132,0.001959853) (133,0) (134,0.0033351972) (135,0) (136,0.0020328374) (137,0) (138,0.0025370752) (139,0) (140,0.0027995624) (141,0) (142,0.002345841) (143,0) (144,0.0016120607) (145,0) (146,0.0024829768) (147,0) (148,0.0033381039) (149,0) (150,0.002628378) (151,0) (152,0.0013370534) (153,0) (154,0.0020270736) (155,0) (156,0.002475343) (157,0) (158,0.002412563) (159,0) (160,0.0036226434) (161,0) (162,0.000549877) (163,0) (164,0.0025137393) (165,0) (166,0.001248781) (167,0) (168,0.002809953) (169,0) (170,0.0016980967) (171,0) (172,0.0012717395) (173,0) (174,0.0015011366) (175,0) (176,0.0017821533) (177,0) (178,0.0006656349) (179,0) (180,0.00087969506) (181,0) (182,0.00080615183) (183,0) (184,0.00097287423) (185,0) (186,0.0021701718) (187,0) (188,0.0004674364) (189,0) (190,0.00074618973) (191,0) (192,0.0005307103) (193,0) (194,0.0021503014) (195,0) (196,0.0012948308) (197,0) (198,0.00026324656) (199,0) (200,0.00083401153) (201,0) (202,0.0005729725) (203,0) (204,0.0005680607) (205,0) (206,0.00083130726) (207,0) (208,0.00025833477) (209,0) (210,0.0012567501) (211,0) (212,0.0008478167) (213,0) (214,0.0003226498) (215,0) (216,0.0009880009) (217,0) (218,0.00078350166) (219,0) (220,0.00052428554) (221,0) (222,0.0005809846) (223,0) (224,0.0003313434) (225,0) (226,0.00030972596) (227,0) (228,0) (229,0) (230,0.00026103904) (231,0) (232,0) (233,0) (234,0) (235,0) (236,0.0005680607) (237,0) (238,0.00026103904) (239,0) (240,0.00026103904) (241,0) (242,0) (243,0) (244,0.00025833477) (245,0) (246,0.00077000423) (247,0) (248,0.0010152113) (249,0) (250,0) (251,0) (252,0.00081305456) (253,0) (254,0.0004738438) (255,0) (256,0) (257,0) (258,0) (259,0) (260,0) (261,0) (262,0.0005812532) (263,0) (264,0) (265,0) (266,0) (267,0) (268,0) (269,0) (270,0.0011512564) (271,0) (272,0) (273,0) (274,0.0007831171) (275,0) (276,0) (277,0) (278,0) (279,0) (280,0) (281,0) (282,0) (283,0) (284,0.0007750043) (285,0) (286,0.0007831171) (287,0) (288,0.0011625064) (289,0) (290,0) (291,0) (292,0) (293,0) (294,0) (295,0) (296,0) (297,0) (298,0) (299,0) (300,0) (301,0) (302,0) (303,0) (304,0) (305,0) (306,0) (307,0) (308,0) (309,0) (310,0) (311,0) (312,0) (313,0) (314,0) (315,0) (316,0) (317,0) (318,0) (319,0) (320,0) (321,0) (322,0) (323,0) (324,0) (325,0) (326,0) (327,0) (328,0) (329,0) (330,0) (331,0) (332,0) (333,0) (334,0.0011625064) (335,0) (336,0) (337,0) (338,0) (339,0) (340,0) (341,0) (342,0) (343,0) (344,0) (345,0) (346,0) (347,0) (348,0) (349,0) (350,0) (351,0) (352,0) (353,0) (354,0) (355,0) (356,0) (357,0) (358,0) (359,0) (360,0) (361,0) (362,0) (363,0) (364,0) (365,0) (366,0) (367,0) (368,0) (369,0) (370,0) (371,0) (372,0) (373,0) (374,0) (375,0) (376,0) (377,0) (378,0) (379,0) (380,0) (381,0) (382,0) (383,0) (384,0) (385,0) (386,0) (387,0) (388,0) (389,0) (390,0) (391,0) (392,0) (393,0) (394,0) (395,0) (396,0) (397,0) (398,0) (399,0) (400,0) (401,0) (402,0) (403,0) (404,0) (405,0) (406,0) (407,0) (408,0) (409,0) (410,0) (411,0) (412,0) (413,0) (414,0) (415,0) (416,0) (417,0) (418,0) (419,0) (420,0) (421,0) (422,0) (423,0) (424,0) (425,0) (426,0) (427,0) (428,0) (429,0) (430,0) (431,0) (432,0) (433,0) (434,0) (435,0) (436,0) (437,0) (438,0.0029820907)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"uniform", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"uniform",
+	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxuniformxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxuniformxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxuniformxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"uniform", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=38] coordinates{(0,0.033360172) (1,0) (2,0.054340344) (3,0) (4,0.048297867) (5,0) (6,0.046813607) (7,0) (8,0.037711795) (9,0) (10,0.028690977) (11,0) (12,0.0205788) (13,0) (14,0.016242234) (15,0) (16,0.015423263) (17,0) (18,0.015051536) (19,0) (20,0.014937087) (21,0) (22,0.015053446) (23,0) (24,0.014550776) (25,0) (26,0.014209843) (27,0) (28,0.014389464) (29,0) (30,0.0141762765) (31,0) (32,0.014229387) (33,0) (34,0.013916177) (35,0) (36,0.013371535) (37,0) (38,0.01311414) (39,0) (40,0.013234157) (41,0) (42,0.013085112) (43,0) (44,0.012945394) (45,0) (46,0.012553235) (47,0) (48,0.012829251) (49,0) (50,0.0123792) (51,0) (52,0.012427549) (53,0) (54,0.012062244) (55,0) (56,0.0114224935) (57,0) (58,0.011758305) (59,0) (60,0.011446093) (61,0) (62,0.01085769) (63,0) (64,0.010985012) (65,0) (66,0.011038582) (67,0) (68,0.010747097) (69,0) (70,0.010104049) (71,0) (72,0.01026338) (73,0) (74,0.010396533) (75,0) (76,0.009244421) (77,0) (78,0.010336466) (79,0) (80,0.009451389) (81,0) (82,0.009396926) (83,0) (84,0.0093234675) (85,0) (86,0.008667945) (87,0) (88,0.008529764) (89,0) (90,0.008718661) (91,0) (92,0.0083977645) (93,0) (94,0.007973758) (95,0) (96,0.008494763) (97,0) (98,0.0071458514) (99,0) (100,0.008176301) (101,0) (102,0.007318231) (103,0) (104,0.007010736) (105,0) (106,0.007632781) (107,0) (108,0.0066198152) (109,0) (110,0.007340232) (111,0) (112,0.007173361) (113,0) (114,0.0066705807) (115,0) (116,0.0064646234) (117,0) (118,0.005264884) (119,0) (120,0.0051025297) (121,0) (122,0.005533611) (123,0) (124,0.0049869176) (125,0) (126,0.005882124) (127,0) (128,0.005605615) (129,0) (130,0.0056762085) (131,0) (132,0.00534663) (133,0) (134,0.0043269433) (135,0) (136,0.005555766) (137,0) (138,0.004363569) (139,0) (140,0.004311262) (141,0) (142,0.003465332) (143,0) (144,0.0040332805) (145,0) (146,0.0029875655) (147,0) (148,0.003013528) (149,0) (150,0.0047556586) (151,0) (152,0.003157693) (153,0) (154,0.0033389225) (155,0) (156,0.0037996972) (157,0) (158,0.0035632222) (159,0) (160,0.0021839312) (161,0) (162,0.0040196744) (163,0) (164,0.0013888491) (165,0) (166,0.004166641) (167,0) (168,0.0036393495) (169,0) (170,0.001957264) (171,0) (172,0.0031442659) (173,0) (174,0.0017609022) (175,0) (176,0.00138186) (177,0) (178,0.0020156892) (179,0) (180,0.002390757) (181,0) (182,0.0027870752) (183,0) (184,0.0017893083) (185,0) (186,0.001993522) (187,0) (188,0.0010066916) (189,0) (190,0.0026430467) (191,0) (192,0.0017709779) (193,0) (194,0.0027840666) (195,0) (196,0.0011817372) (197,0) (198,0.0017801016) (199,0) (200,0.0012414757) (201,0) (202,0.0021743032) (203,0) (204,0.00038700097) (205,0) (206,0.0007654512) (207,0) (208,0.0019420447) (209,0) (210,0) (211,0) (212,0.0011575958) (213,0) (214,0.00062153453) (215,0) (216,0.000382069) (217,0) (218,0.000382069) (219,0) (220,0.00076906994) (221,0) (222,0.00060764636) (223,0) (224,0.000623381) (225,0) (226,0.00038700097) (227,0) (228,0.0013810918) (229,0) (230,0) (231,0) (232,0.00038338217) (233,0) (234,0) (235,0) (236,0.00039214463) (237,0) (238,0.000382069) (239,0) (240,0) (241,0) (242,0.00062809367) (243,0) (244,0.00039330963) (245,0) (246,0.00039214463) (247,0) (248,0.00039214463) (249,0) (250,0) (251,0) (252,0) (253,0) (254,0) (255,0) (256,0) (257,0) (258,0) (259,0) (260,0) (261,0) (262,0) (263,0) (264,0.00039330963) (265,0) (266,0.00047057355) (267,0) (268,0) (269,0) (270,0.0004755396) (271,0) (272,0) (273,0) (274,0) (275,0) (276,0) (277,0) (278,0.0007458414) (279,0) (280,0) (281,0) (282,0) (283,0) (284,0) (285,0) (286,0) (287,0) (288,0) (289,0) (290,0) (291,0) (292,0) (293,0) (294,0.0004755396) (295,0) (296,0.00057507324) (297,0) (298,0) (299,0) (300,0) (301,0) (302,0) (303,0) (304,0) (305,0) (306,0) (307,0) (308,0) (309,0) (310,0) (311,0) (312,0) (313,0) (314,0) (315,0) (316,0.00058821694) (317,0) (318,0) (319,0) (320,0) (321,0) (322,0.00076676434) (323,0) (324,0) (325,0) (326,0.000764138) (327,0) (328,0) (329,0) (330,0) (331,0) (332,0) (333,0) (334,0) (335,0) (336,0) (337,0) (338,0) (339,0) (340,0) (341,0) (342,0.000764138) (343,0) (344,0.0011501465) (345,0) (346,0) (347,0) (348,0) (349,0) (350,0) (351,0) (352,0) (353,0) (354,0) (355,0) (356,0) (357,0) (358,0) (359,0) (360,0) (361,0) (362,0.0011610029) (363,0) (364,0) (365,0) (366,0) (367,0) (368,0) (369,0) (370,0) (371,0) (372,0) (373,0) (374,0) (375,0) (376,0) (377,0) (378,0) (379,0) (380,0) (381,0) (382,0) (383,0) (384,0) (385,0) (386,0.002300293)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"uniform", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"uniform",
+	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"random server permutation", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=36] coordinates{(0,0.09130828) +- (0,0.06357082) (1,0) (2,0.15649988) +- (0,0.11623093) (3,0) (4,0.10569841) +- (0,0.047755044) (5,0) (6,0.09942142) +- (0,0.044935353) (7,0) (8,0.06955165) +- (0,0.025894016) (9,0) (10,0.045903917) +- (0,0.013381252) (11,0) (12,0.026650514) (13,0) (14,0.015892906) (15,0) (16,0.013951312) (17,0) (18,0.01309894) (19,0) (20,0.012778077) (21,0) (22,0.012930343) (23,0) (24,0.012830415) (25,0) (26,0.012115575) (27,0) (28,0.012140404) (29,0) (30,0.0117644) (31,0) (32,0.01038805) (33,0) (34,0.011701006) (35,0) (36,0.010007727) (37,0) (38,0.011039622) (39,0) (40,0.010798257) (41,0) (42,0.009260446) (43,0) (44,0.009758365) (45,0) (46,0.009576426) (47,0) (48,0.008183857) (49,0) (50,0.008033145) (51,0) (52,0.009375127) (53,0) (54,0.008187668) (55,0) (56,0.008586645) (57,0) (58,0.008799871) (59,0) (60,0.007814642) (61,0) (62,0.0069206576) (63,0) (64,0.008210885) (65,0) (66,0.009494831) (67,0) (68,0.006571058) (69,0) (70,0.008251498) (71,0) (72,0.0072589917) (73,0) (74,0.006879479) (75,0) (76,0.0053304355) (77,0) (78,0.0072272196) (79,0) (80,0.006709818) (81,0) (82,0.006166379) (83,0) (84,0.005088666) (85,0) (86,0.0062864255) (87,0) (88,0.0055105956) (89,0) (90,0.005498248) (91,0) (92,0.0047946014) (93,0) (94,0.0065052854) (95,0) (96,0.0057964977) (97,0) (98,0.004624405) (99,0) (100,0.0042466316) (101,0) (102,0.004614401) (103,0) (104,0.003222069) (105,0) (106,0.0052552065) (107,0) (108,0.0034029677) (109,0) (110,0.0035256916) (111,0) (112,0.0033205096) (113,0) (114,0.0037533408) (115,0) (116,0.0033907883) (117,0) (118,0.0037930568) (119,0) (120,0.0035629575) (121,0) (122,0.0039428365) (123,0) (124,0.0029104792) (125,0) (126,0.0029250672) (127,0) (128,0.002868095) (129,0) (130,0.0024299368) (131,0) (132,0.0023615158) (133,0) (134,0.003051673) (135,0) (136,0.0020332313) (137,0) (138,0.0028128324) (139,0) (140,0.0027677892) (141,0) (142,0.0026617465) (143,0) (144,0.001699638) (145,0) (146,0.0018360595) (147,0) (148,0.002791138) (149,0) (150,0.0016870613) (151,0) (152,0.0023747324) (153,0) (154,0.0018591193) (155,0) (156,0.0022530304) (157,0) (158,0.0007846364) (159,0) (160,0.0023706122) (161,0) (162,0.0022615108) (163,0) (164,0.0020901894) (165,0) (166,0.0019371914) (167,0) (168,0.0019357809) (169,0) (170,0.0017718977) (171,0) (172,0.0017726186) (173,0) (174,0.0015240764) (175,0) (176,0.0020024052) (177,0) (178,0.0011945708) (179,0) (180,0.0016724408) (181,0) (182,0.0014142304) (183,0) (184,0.00087598275) (185,0) (186,0.00084233686) (187,0) (188,0.00041124248) (189,0) (190,0.0008738248) (191,0) (192,0.0018961789) (193,0) (194,0.00087172276) (195,0) (196,0.0006027473) (197,0) (198,0.002024776) (199,0) (200,0.0007906416) (201,0) (202,0.0013828188) (203,0) (204,0.00082760915) (205,0) (206,0.00059100136) (207,0) (208,0.00087095646) (209,0) (210,0.00022757807) (211,0) (212,0.000491386) (213,0) (214,0.00034843505) (215,0) (216,0.00068496197) (217,0) (218,0.00023197578) (219,0) (220,0.0007611893) (221,0) (222,0) (223,0) (224,0.00082990667) (225,0) (226,0.00022757807) (227,0) (228,0) (229,0) (230,0.00045298616) (231,0) (232,0) (233,0) (234,0.0008714491) (235,0) (236,0.0004929837) (237,0) (238,0) (239,0) (240,0.00022540812) (241,0) (242,0.00022757807) (243,0) (244,0.00022757807) (245,0) (246,0) (247,0) (248,0) (249,0) (250,0) (251,0) (252,0.00022757807) (253,0) (254,0) (255,0) (256,0) (257,0) (258,0.00023197578) (259,0) (260,0) (261,0) (262,0) (263,0) (264,0.00034843505) (265,0) (266,0) (267,0) (268,0.0017614882) (269,0) (270,0) (271,0) (272,0.0003220116) (273,0) (274,0) (275,0) (276,0.0003220116) (277,0) (278,0) (279,0) (280,0.00037915088) (281,0) (282,0) (283,0) (284,0) (285,0) (286,0) (287,0) (288,0.0003768685) (289,0) (290,0) (291,0) (292,0) (293,0) (294,0) (295,0) (296,0) (297,0) (298,0) (299,0) (300,0.00037987556) (301,0) (302,0.0004889081) (303,0) (304,0) (305,0) (306,0.00043967992) (307,0) (308,0.0005318258) (309,0) (310,0.0005689452) (311,0) (312,0.0005689452) (313,0) (314,0) (315,0) (316,0) (317,0) (318,0) (319,0) (320,0) (321,0) (322,0) (323,0) (324,0) (325,0) (326,0) (327,0) (328,0.0007732526) (329,0) (330,0) (331,0) (332,0) (333,0) (334,0.0011270406) (335,0) (336,0) (337,0) (338,0) (339,0) (340,0) (341,0) (342,0) (343,0) (344,0) (345,0) (346,0) (347,0) (348,0) (349,0) (350,0) (351,0) (352,0) (353,0) (354,0) (355,0) (356,0) (357,0) (358,0) (359,0) (360,0) (361,0) (362,0.002654056)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"random server permutation", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"random server permutation",
+	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxserverxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"random server permutation", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=96] coordinates{(0,0.024873674) +- (0,0.0031635845) (1,0) (2,0.037615567) +- (0,0.0052451794) (3,0) (4,0.036798306) +- (0,0.0050348835) (5,0) (6,0.034536067) +- (0,0.004627603) (7,0) (8,0.029722618) +- (0,0.0038759662) (9,0) (10,0.024684576) +- (0,0.0031263768) (11,0) (12,0.019683635) +- (0,0.00237054) (13,0) (14,0.0152027095) (15,0) (16,0.012526213) (17,0) (18,0.011762869) (19,0) (20,0.011307962) (21,0) (22,0.011373322) (23,0) (24,0.011313133) (25,0) (26,0.011190094) (27,0) (28,0.011010615) (29,0) (30,0.011075806) (31,0) (32,0.010679842) (33,0) (34,0.010568376) (35,0) (36,0.01057913) (37,0) (38,0.010379524) (39,0) (40,0.010385718) (41,0) (42,0.01010059) (43,0) (44,0.010033432) (45,0) (46,0.010087764) (47,0) (48,0.009907433) (49,0) (50,0.009916317) (51,0) (52,0.009501886) (53,0) (54,0.009783645) (55,0) (56,0.00956762) (57,0) (58,0.009314065) (59,0) (60,0.009380682) (61,0) (62,0.009320241) (63,0) (64,0.009056104) (65,0) (66,0.008956113) (67,0) (68,0.008881111) (69,0) (70,0.008540306) (71,0) (72,0.008752718) (73,0) (74,0.008647803) (75,0) (76,0.008271085) (77,0) (78,0.008409462) (79,0) (80,0.008151398) (81,0) (82,0.008141794) (83,0) (84,0.008360609) (85,0) (86,0.007921848) (87,0) (88,0.0078002596) (89,0) (90,0.0077409297) (91,0) (92,0.0075268853) (93,0) (94,0.0077439877) (95,0) (96,0.00749729) (97,0) (98,0.007244784) (99,0) (100,0.0073416615) (101,0) (102,0.007339849) (103,0) (104,0.007223238) (105,0) (106,0.0071844524) (107,0) (108,0.0069520473) (109,0) (110,0.006942267) (111,0) (112,0.006583751) (113,0) (114,0.0065624127) (115,0) (116,0.0066657364) (117,0) (118,0.0062347814) (119,0) (120,0.006322634) (121,0) (122,0.006091726) (123,0) (124,0.00627824) (125,0) (126,0.0064672306) (127,0) (128,0.005857522) (129,0) (130,0.0058223386) (131,0) (132,0.005639171) (133,0) (134,0.0051174928) (135,0) (136,0.0056414744) (137,0) (138,0.0052081104) (139,0) (140,0.0053403866) (141,0) (142,0.0057694176) (143,0) (144,0.0054648756) (145,0) (146,0.004977059) (147,0) (148,0.0053341826) (149,0) (150,0.0050342516) (151,0) (152,0.0048819184) (153,0) (154,0.004799629) (155,0) (156,0.0048124287) (157,0) (158,0.0046169693) (159,0) (160,0.0047158403) (161,0) (162,0.0042436244) (163,0) (164,0.0045557963) (165,0) (166,0.0045441217) (167,0) (168,0.00406886) (169,0) (170,0.0042935354) (171,0) (172,0.0043030144) (173,0) (174,0.0039281975) (175,0) (176,0.0038099624) (177,0) (178,0.0032712629) +- (0,0.0020042732) (179,0) (180,0.0036423483) (181,0) (182,0.0040398757) (183,0) (184,0.003315271) (185,0) (186,0.0029610123) (187,0) (188,0.0031767462) (189,0) (190,0.0028024714) (191,0) (192,0.0028255647) (193,0) (194,0.00412306) (195,0) (196,0.0032593913) +- (0,0.001935831) (197,0) (198,0.003292798) (199,0) (200,0.0029959793) (201,0) (202,0.0029146175) (203,0) (204,0.0030245187) (205,0) (206,0.0030806465) (207,0) (208,0.0024357745) (209,0) (210,0.002433242) (211,0) (212,0.0030734057) (213,0) (214,0.0028178568) (215,0) (216,0.0028786855) (217,0) (218,0.0022721018) (219,0) (220,0.0021852478) (221,0) (222,0.002383537) (223,0) (224,0.0024542713) (225,0) (226,0.0017741923) (227,0) (228,0.0020617633) (229,0) (230,0.0014028699) (231,0) (232,0.0019112254) (233,0) (234,0.0020192645) (235,0) (236,0.0016808044) (237,0) (238,0.0024038618) (239,0) (240,0.0029057732) (241,0) (242,0.0021640414) (243,0) (244,0.0021991427) (245,0) (246,0.0017644637) (247,0) (248,0.0019285259) (249,0) (250,0.001891931) (251,0) (252,0.0011831766) (253,0) (254,0.001440249) (255,0) (256,0.0014707755) (257,0) (258,0.0014418813) (259,0) (260,0.0013543041) (261,0) (262,0.0012760984) (263,0) (264,0.0008301751) (265,0) (266,0.001559168) (267,0) (268,0.0014863309) (269,0) (270,0.0011708778) (271,0) (272,0.0015915636) (273,0) (274,0.0012101877) (275,0) (276,0.0015430163) (277,0) (278,0.0013463851) (279,0) (280,0.0014126551) (281,0) (282,0.0008415317) (283,0) (284,0.00089612114) (285,0) (286,0.0010158588) (287,0) (288,0.0012966921) (289,0) (290,0.0004344298) (291,0) (292,0.0007354055) (293,0) (294,0.0005185891) (295,0) (296,0.0014117948) (297,0) (298,0.0011325195) (299,0) (300,0.0006789167) (301,0) (302,0.0009642233) (303,0) (304,0.0009749637) (305,0) (306,0.0005175511) (307,0) (308,0.00041602185) (309,0) (310,0.0010506896) (311,0) (312,0.0010593012) (313,0) (314,0.00072275026) (315,0) (316,0.0005945741) (317,0) (318,0.0004344298) (319,0) (320,0.0007582826) (321,0) (322,0.0011366747) (323,0) (324,0.00084087264) (325,0) (326,0.0013945206) (327,0) (328,0.00033951103) (329,0) (330,0.0010943753) (331,0) (332,0.0006121273) (333,0) (334,0.00025575855) (335,0) (336,0.00084695476) (337,0) (338,0.00032203583) (339,0) (340,0.00034044377) (341,0) (342,0.0005941672) (343,0) (344,0.00035157602) (345,0) (346,0.00041642872) (347,0) (348,0.00046143448) (349,0) (350,0.00038393476) (351,0) (352,0.0011072761) (353,0) (354,0.0001815364) (355,0) (356,0.000576277) (357,0) (358,0) (359,0) (360,0.0003826139) (361,0) (362,0.00064295135) (363,0) (364,0.0008443458) (365,0) (366,0.00037586346) (367,0) (368,0.00038378173) (369,0) (370,0.0003622903) (371,0) (372,0.00044070603) (373,0) (374,0.0001815364) (375,0) (376,0.00020107749) (377,0) (378,0.00028772838) (379,0) (380,0.0001815364) (381,0) (382,0.0001815364) (383,0) (384,0) (385,0) (386,0.00028648818) (387,0) (388,0.00062676397) (389,0) (390,0.0004881419) (391,0) (392,0.0003630728) (393,0) (394,0.0003622903) (395,0) (396,0.00038378173) (397,0) (398,0) (399,0) (400,0.00028772838) (401,0) (402,0.0004881419) (403,0) (404,0) (405,0) (406,0.00038183143) (407,0) (408,0.00057694095) (409,0) (410,0.0001815364) (411,0) (412,0.00039552303) (413,0) (414,0) (415,0) (416,0) (417,0) (418,0.0003819499) (419,0) (420,0.00042635045) (421,0) (422,0.00023113751) (423,0) (424,0.00061491586) (425,0) (426,0.00050926657) (427,0) (428,0) (429,0) (430,0.00024204853) (431,0) (432,0) (433,0) (434,0) (435,0) (436,0.00024204853) (437,0) (438,0.00024204853) (439,0) (440,0.00050115125) (441,0) (442,0) (443,0) (444,0.00026966044) (445,0) (446,0.00024100523) (447,0) (448,0) (449,0) (450,0) (451,0) (452,0.00024204853) (453,0) (454,0.000267218) (455,0) (456,0.0006140508) (457,0) (458,0) (459,0) (460,0) (461,0) (462,0) (463,0) (464,0) (465,0) (466,0) (467,0) (468,0) (469,0) (470,0.0003235925) (471,0) (472,0) (473,0) (474,0) (475,0) (476,0) (477,0) (478,0) (479,0) (480,0) (481,0) (482,0) (483,0) (484,0) (485,0) (486,0.0003630728) (487,0) (488,0) (489,0) (490,0) (491,0) (492,0) (493,0) (494,0.00039021904) (495,0) (496,0) (497,0) (498,0) (499,0) (500,0) (501,0) (502,0) (503,0) (504,0) (505,0) (506,0) (507,0) (508,0.00036150785) (509,0) (510,0) (511,0) (512,0) (513,0) (514,0.0007517269) (515,0) (516,0) (517,0) (518,0) (519,0) (520,0.0003630728) (521,0) (522,0) (523,0) (524,0) (525,0) (526,0) (527,0) (528,0.0003630728) (529,0) (530,0) (531,0) (532,0) (533,0) (534,0.0003630728) (535,0) (536,0) (537,0) (538,0) (539,0) (540,0) (541,0) (542,0) (543,0) (544,0) (545,0) (546,0) (547,0) (548,0) (549,0) (550,0) (551,0) (552,0) (553,0) (554,0) (555,0) (556,0.00036150785) (557,0) (558,0) (559,0) (560,0) (561,0) (562,0) (563,0) (564,0.00040215498) (565,0) (566,0) (567,0) (568,0) (569,0) (570,0) (571,0) (572,0) (573,0) (574,0) (575,0) (576,0) (577,0) (578,0.00048409705) (579,0) (580,0) (581,0) (582,0) (583,0) (584,0) (585,0) (586,0) (587,0) (588,0.00048201045) (589,0) (590,0) (591,0) (592,0) (593,0) (594,0.00048409705) (595,0) (596,0) (597,0) (598,0) (599,0) (600,0) (601,0) (602,0.00048409705) (603,0) (604,0) (605,0) (606,0.00048201045) (607,0) (608,0.00048201045) (609,0) (610,0.00048409705) (611,0) (612,0) (613,0) (614,0) (615,0) (616,0.00052029203) (617,0) (618,0) (619,0) (620,0) (621,0) (622,0) (623,0) (624,0) (625,0) (626,0) (627,0) (628,0) (629,0) (630,0) (631,0) (632,0) (633,0) (634,0) (635,0) (636,0) (637,0) (638,0) (639,0) (640,0) (641,0) (642,0) (643,0) (644,0) (645,0) (646,0) (647,0) (648,0) (649,0) (650,0) (651,0) (652,0) (653,0) (654,0) (655,0) (656,0) (657,0) (658,0) (659,0) (660,0) (661,0) (662,0) (663,0) (664,0) (665,0) (666,0) (667,0) (668,0) (669,0) (670,0) (671,0) (672,0) (673,0) (674,0) (675,0) (676,0) (677,0) (678,0.00052029203) (679,0) (680,0) (681,0) (682,0) (683,0) (684,0) (685,0) (686,0) (687,0) (688,0) (689,0) (690,0) (691,0) (692,0) (693,0) (694,0) (695,0) (696,0) (697,0) (698,0) (699,0) (700,0) (701,0) (702,0) (703,0) (704,0) (705,0) (706,0) (707,0) (708,0) (709,0) (710,0) (711,0) (712,0) (713,0) (714,0) (715,0) (716,0) (717,0) (718,0) (719,0) (720,0) (721,0) (722,0) (723,0) (724,0) (725,0) (726,0) (727,0) (728,0) (729,0) (730,0) (731,0) (732,0.00048201045) (733,0) (734,0) (735,0) (736,0) (737,0) (738,0) (739,0) (740,0) (741,0) (742,0) (743,0) (744,0) (745,0) (746,0) (747,0) (748,0) (749,0) (750,0) (751,0) (752,0) (753,0) (754,0) (755,0) (756,0) (757,0) (758,0) (759,0) (760,0) (761,0) (762,0) (763,0) (764,0) (765,0) (766,0) (767,0) (768,0) (769,0) (770,0) (771,0) (772,0) (773,0) (774,0) (775,0) (776,0) (777,0) (778,0) (779,0) (780,0) (781,0) (782,0) (783,0) (784,0) (785,0) (786,0) (787,0) (788,0) (789,0) (790,0) (791,0) (792,0) (793,0) (794,0) (795,0) (796,0) (797,0) (798,0) (799,0) (800,0) (801,0) (802,0) (803,0) (804,0) (805,0) (806,0) (807,0) (808,0) (809,0) (810,0) (811,0) (812,0) (813,0) (814,0) (815,0) (816,0) (817,0) (818,0) (819,0) (820,0) (821,0) (822,0) (823,0) (824,0) (825,0) (826,0) (827,0) (828,0) (829,0) (830,0) (831,0) (832,0) (833,0) (834,0) (835,0) (836,0) (837,0) (838,0) (839,0) (840,0) (841,0) (842,0) (843,0) (844,0) (845,0) (846,0) (847,0) (848,0) (849,0) (850,0) (851,0) (852,0) (853,0) (854,0) (855,0) (856,0) (857,0) (858,0) (859,0) (860,0) (861,0) (862,0) (863,0) (864,0) (865,0) (866,0) (867,0) (868,0.0007261456) (869,0) (870,0) (871,0) (872,0) (873,0) (874,0) (875,0) (876,0) (877,0) (878,0) (879,0) (880,0) (881,0) (882,0) (883,0) (884,0) (885,0) (886,0) (887,0) (888,0) (889,0) (890,0) (891,0) (892,0) (893,0) (894,0) (895,0) (896,0) (897,0) (898,0) (899,0) (900,0) (901,0) (902,0) (903,0) (904,0) (905,0) (906,0) (907,0) (908,0) (909,0) (910,0) (911,0) (912,0) (913,0) (914,0) (915,0) (916,0) (917,0) (918,0) (919,0) (920,0) (921,0) (922,0) (923,0) (924,0) (925,0) (926,0) (927,0) (928,0) (929,0) (930,0) (931,0) (932,0) (933,0) (934,0) (935,0) (936,0) (937,0) (938,0) (939,0) (940,0) (941,0) (942,0) (943,0) (944,0) (945,0) (946,0) (947,0) (948,0) (949,0) (950,0) (951,0) (952,0) (953,0) (954,0) (955,0) (956,0) (957,0) (958,0) (959,0) (960,0) (961,0) (962,0) (963,0) (964,0) (965,0) (966,0) (967,0) (968,0.0015608761)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"random server permutation", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"random server permutation",
+	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"random switch permutation", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=15] coordinates{(0,0) (1,0) (2,0.25352958) +- (0,0.046301592) (3,0) (4,0.2793613) +- (0,0.033271905) (5,0) (6,0.18891785) (7,0) (8,0.1386233) (9,0) (10,0.08559691) +- (0,0.022452125) (11,0) (12,0.04530687) +- (0,0.022003515) (13,0) (14,0.02588583) (15,0) (16,0.00856229) (17,0) (18,0) (19,0) (20,0) (21,0) (22,0.004913898) (23,0) (24,0) (25,0) (26,0) (27,0) (28,0) (29,0) (30,0) (31,0) (32,0) (33,0) (34,0) (35,0) (36,0) (37,0) (38,0) (39,0) (40,0) (41,0) (42,0) (43,0) (44,0) (45,0) (46,0) (47,0) (48,0) (49,0) (50,0) (51,0) (52,0) (53,0) (54,0.004913898) (55,0) (56,0) (57,0) (58,0) (59,0) (60,0) (61,0) (62,0) (63,0) (64,0) (65,0) (66,0) (67,0) (68,0) (69,0) (70,0) (71,0) (72,0) (73,0) (74,0) (75,0) (76,0) (77,0) (78,0) (79,0) (80,0) (81,0) (82,0) (83,0) (84,0) (85,0) (86,0) (87,0) (88,0) (89,0) (90,0) (91,0) (92,0) (93,0) (94,0) (95,0) (96,0) (97,0) (98,0) (99,0) (100,0) (101,0) (102,0) (103,0) (104,0) (105,0) (106,0) (107,0) (108,0) (109,0) (110,0) (111,0) (112,0) (113,0) (114,0) (115,0) (116,0) (117,0) (118,0) (119,0) (120,0) (121,0) (122,0.0050456193) (123,0) (124,0) (125,0) (126,0) (127,0) (128,0) (129,0) (130,0) (131,0) (132,0) (133,0) (134,0) (135,0) (136,0) (137,0) (138,0) (139,0) (140,0) (141,0) (142,0) (143,0) (144,0) (145,0) (146,0) (147,0) (148,0) (149,0) (150,0.009827796)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"random switch permutation", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"random switch permutation",
+	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxrandomxswitchxpermutationxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"random switch permutation", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=17] coordinates{(0,0) (1,0) (2,0.1907177) (3,0) (4,0.22683588) (5,0) (6,0.18796271) (7,0) (8,0.15046366) (9,0) (10,0.11187968) (11,0) (12,0.07327859) (13,0) (14,0.036062535) (15,0) (16,0.0085211545) (17,0) (18,0.0021346868) (19,0) (20,0.00082204863) (21,0) (22,0) (23,0) (24,0.00083340635) (25,0) (26,0.0016330034) (27,0) (28,0) (29,0) (30,0) (31,0) (32,0.000820512) (33,0) (34,0) (35,0) (36,0.00083395094) (37,0) (38,0.0018181435) (39,0) (40,0.000987561) (41,0) (42,0.0011203664) (43,0) (44,0) (45,0) (46,0.0019373155) (47,0) (48,0.0028117348) (49,0) (50,0) (51,0) (52,0) (53,0) (54,0) (55,0) (56,0.0020001752) (57,0) (58,0) (59,0) (60,0) (61,0) (62,0.0024967797) (63,0) (64,0) (65,0) (66,0) (67,0) (68,0) (69,0) (70,0) (71,0) (72,0) (73,0) (74,0) (75,0) (76,0) (77,0) (78,0) (79,0) (80,0) (81,0) (82,0) (83,0) (84,0) (85,0) (86,0) (87,0) (88,0) (89,0) (90,0.0033341777) (91,0) (92,0) (93,0) (94,0) (95,0) (96,0.004923072) (97,0) (98,0) (99,0) (100,0) (101,0) (102,0) (103,0) (104,0) (105,0) (106,0) (107,0) (108,0) (109,0) (110,0) (111,0) (112,0) (113,0) (114,0) (115,0) (116,0) (117,0) (118,0) (119,0) (120,0) (121,0) (122,0) (123,0) (124,0) (125,0) (126,0) (127,0) (128,0) (129,0) (130,0) (131,0) (132,0) (133,0) (134,0) (135,0) (136,0) (137,0) (138,0) (139,0) (140,0) (141,0) (142,0) (143,0) (144,0) (145,0) (146,0) (147,0) (148,0) (149,0) (150,0) (151,0) (152,0) (153,0) (154,0) (155,0) (156,0) (157,0) (158,0) (159,0) (160,0) (161,0) (162,0) (163,0) (164,0) (165,0) (166,0) (167,0) (168,0) (169,0) (170,0) (171,0) (172,0) (173,0) (174,0) (175,0) (176,0.009995537)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"random switch permutation", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"random switch permutation",
+	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxxmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"bipartite product", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=33] coordinates{(0,0) (1,0) (2,0.30876878) +- (0,0.29392764) (3,0) (4,0.11326922) +- (0,0.06700772) (5,0) (6,0.10106932) +- (0,0.056739684) (7,0) (8,0.066342264) +- (0,0.027892405) (9,0) (10,0.037049737) (11,0) (12,0.018817741) (13,0) (14,0.012781089) (15,0) (16,0.011525135) (17,0) (18,0.012789128) (19,0) (20,0.012781954) (21,0) (22,0.014058051) (23,0) (24,0.0105953785) (25,0) (26,0.012316379) (27,0) (28,0.012338272) (29,0) (30,0.009326439) (31,0) (32,0.0123041) (33,0) (34,0.0102693075) (35,0) (36,0.009923883) (37,0) (38,0.009736229) (39,0) (40,0.010477197) (41,0) (42,0.009140739) (43,0) (44,0.009190279) (45,0) (46,0.009065709) (47,0) (48,0.008623776) (49,0) (50,0.0091859335) (51,0) (52,0.0071464055) (53,0) (54,0.009073804) (55,0) (56,0.008022489) (57,0) (58,0.008246369) (59,0) (60,0.008465637) (61,0) (62,0.009002892) (63,0) (64,0.008393397) (65,0) (66,0.0075415) (67,0) (68,0.0075579775) (69,0) (70,0.0062572733) (71,0) (72,0.0059154546) (73,0) (74,0.007089402) (75,0) (76,0.0069143996) (77,0) (78,0.0076167607) (79,0) (80,0.004847179) (81,0) (82,0.0052953903) (83,0) (84,0.006714848) (85,0) (86,0.006473859) (87,0) (88,0.0059930077) (89,0) (90,0.005923523) (91,0) (92,0.0046346895) (93,0) (94,0.0044055274) (95,0) (96,0.0041990234) (97,0) (98,0.004314296) (99,0) (100,0.0068059545) (101,0) (102,0.0047889105) (103,0) (104,0.0036772527) (105,0) (106,0.0034640434) (107,0) (108,0.005054275) (109,0) (110,0.0035029526) (111,0) (112,0.0038861362) (113,0) (114,0.0046283505) (115,0) (116,0.0031061685) (117,0) (118,0.0039874953) (119,0) (120,0.004363753) (121,0) (122,0.0048439605) (123,0) (124,0.0032192739) (125,0) (126,0.004125553) (127,0) (128,0.0028667997) (129,0) (130,0.004764739) (131,0) (132,0.002971466) (133,0) (134,0.003790976) (135,0) (136,0.0019278819) (137,0) (138,0.0028995501) (139,0) (140,0.003068634) (141,0) (142,0.0025868623) (143,0) (144,0.0045698746) (145,0) (146,0.002747712) (147,0) (148,0.002662015) (149,0) (150,0.0031605808) (151,0) (152,0.002655674) (153,0) (154,0.0012149198) (155,0) (156,0.0027844643) (157,0) (158,0.0018304882) (159,0) (160,0.003767615) (161,0) (162,0.0016037362) (163,0) (164,0.002001155) (165,0) (166,0.0026552) (167,0) (168,0.0016129222) (169,0) (170,0.0014906073) (171,0) (172,0.0020696588) (173,0) (174,0.0013658147) (175,0) (176,0.0019290639) (177,0) (178,0.0013926589) (179,0) (180,0.0016172336) (181,0) (182,0.0015687366) (183,0) (184,0.0010835928) (185,0) (186,0.0013713902) (187,0) (188,0.0016103787) (189,0) (190,0.0002700435) (191,0) (192,0.0007637944) (193,0) (194,0.00060723984) (195,0) (196,0.0012808215) (197,0) (198,0.0010796171) (199,0) (200,0.00036736543) (201,0) (202,0.0019198698) (203,0) (204,0.0007816542) (205,0) (206,0.0012173785) (207,0) (208,0.0008834377) (209,0) (210,0.0010277369) (211,0) (212,0.00096724054) (213,0) (214,0.000783504) (215,0) (216,0.00029363955) (217,0) (218,0.0007816542) (219,0) (220,0.00042079945) (221,0) (222,0.0008493228) (223,0) (224,0.00040410197) (225,0) (226,0.0012407475) (227,0) (228,0.0019287869) (229,0) (230,0.00050430035) (231,0) (232,0.0009656659) (233,0) (234,0.00040506525) (235,0) (236,0.0003174499) (237,0) (238,0) (239,0) (240,0.0010001933) (241,0) (242,0.0003627999) (243,0) (244,0.0008352203) (245,0) (246,0.00029113216) (247,0) (248,0) (249,0) (250,0.0005440881) (251,0) (252,0) (253,0) (254,0.0006421846) (255,0) (256,0.0002852111) (257,0) (258,0.0002852111) (259,0) (260,0.0003701241) (261,0) (262,0.0002852111) (263,0) (264,0) (265,0) (266,0) (267,0) (268,0.0003569734) (269,0) (270,0) (271,0) (272,0.0002852111) (273,0) (274,0) (275,0) (276,0.0008292993) (277,0) (278,0.00043181144) (279,0) (280,0.0009155049) (281,0) (282,0) (283,0) (284,0) (285,0) (286,0) (287,0) (288,0.0006654926) (289,0) (290,0) (291,0) (292,0) (293,0) (294,0) (295,0) (296,0) (297,0) (298,0) (299,0) (300,0.0006654926) (301,0) (302,0) (303,0) (304,0) (305,0) (306,0) (307,0) (308,0) (309,0) (310,0) (311,0) (312,0) (313,0) (314,0) (315,0) (316,0.00083293795) (317,0) (318,0) (319,0) (320,0) (321,0) (322,0) (323,0) (324,0.0033591532) (325,0) (326,0) (327,0) (328,0) (329,0) (330,0.0019964778)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"bipartite product", 	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"bipartite product",
+	"$\mathrm{offered load}<\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIIIRVIII-loghophistogram-selectorxxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIIIRVIII-loghophistogram-xxxxbipartitexproductxxxxxxxmathrmxofferedxloadxxgexmathrmxacceptedxloadxxRxRRVxxxxxx,
+		title={[ 	"bipartite product", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ] },
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={log amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xPolarizedx,mark repeat=31] coordinates{(0,0) (1,0) (2,0.047074094) (3,0) (4,0.0417899) (5,0) (6,0.040504143) (7,0) (8,0.032623395) (9,0) (10,0.024846153) (11,0) (12,0.018220484) (13,0) (14,0.015584576) (15,0) (16,0.015237187) (17,0) (18,0.015112844) (19,0) (20,0.014557143) (21,0) (22,0.014591549) (23,0) (24,0.014475934) (25,0) (26,0.01435259) (27,0) (28,0.01417978) (29,0) (30,0.013916359) (31,0) (32,0.013762616) (33,0) (34,0.013682987) (35,0) (36,0.01361535) (37,0) (38,0.013608831) (39,0) (40,0.0136316465) (41,0) (42,0.013215721) (43,0) (44,0.012904342) (45,0) (46,0.012904894) (47,0) (48,0.012439667) (49,0) (50,0.012643573) (51,0) (52,0.012276903) (53,0) (54,0.012187793) (55,0) (56,0.011919174) (57,0) (58,0.011787563) (59,0) (60,0.0117617855) (61,0) (62,0.011315442) (63,0) (64,0.011114133) (65,0) (66,0.011392936) (67,0) (68,0.011114714) (69,0) (70,0.010866545) (71,0) (72,0.010583342) (73,0) (74,0.010576253) (75,0) (76,0.010581565) (77,0) (78,0.010278289) (79,0) (80,0.009952814) (81,0) (82,0.009929466) (83,0) (84,0.009577339) (85,0) (86,0.0094837295) (87,0) (88,0.009337586) (89,0) (90,0.009430529) (91,0) (92,0.008820046) (93,0) (94,0.008603475) (95,0) (96,0.009002446) (97,0) (98,0.008627769) (99,0) (100,0.008707824) (101,0) (102,0.008680175) (103,0) (104,0.0080106305) (105,0) (106,0.0076401825) (107,0) (108,0.00748119) (109,0) (110,0.0075302715) (111,0) (112,0.006788516) (113,0) (114,0.008126455) (115,0) (116,0.0070762117) (117,0) (118,0.0070839827) (119,0) (120,0.007048581) (121,0) (122,0.0060216454) (123,0) (124,0.006880215) (125,0) (126,0.0069336407) (127,0) (128,0.0071350555) (129,0) (130,0.006490366) (131,0) (132,0.0060457415) (133,0) (134,0.006208603) (135,0) (136,0.00543638) (137,0) (138,0.0060540545) (139,0) (140,0.0048139063) (141,0) (142,0.005615212) (143,0) (144,0.0048147026) (145,0) (146,0.003714741) (147,0) (148,0.0043154564) (149,0) (150,0.0048483317) (151,0) (152,0.003427649) (153,0) (154,0.0035379527) (155,0) (156,0.0051236707) (157,0) (158,0.004210884) (159,0) (160,0.0037508756) (161,0) (162,0.00397962) (163,0) (164,0.0042665913) (165,0) (166,0.0034971137) (167,0) (168,0.0031181925) (169,0) (170,0.0035111625) (171,0) (172,0.0032210804) (173,0) (174,0.0036286532) (175,0) (176,0.0035102472) (177,0) (178,0.0033091474) (179,0) (180,0.0024653885) (181,0) (182,0.0039864164) (183,0) (184,0.002563277) (185,0) (186,0.0032375958) (187,0) (188,0.0015422455) (189,0) (190,0.002015733) (191,0) (192,0.001732933) (193,0) (194,0.0018724109) (195,0) (196,0.0015454002) (197,0) (198,0.002071338) (199,0) (200,0.0015365115) (201,0) (202,0.00033300716) (203,0) (204,0.0015460663) (205,0) (206,0.0010639044) (207,0) (208,0.0015516677) (209,0) (210,0.002021467) (211,0) (212,0.00067124894) (213,0) (214,0.0015498614) (215,0) (216,0.0008746086) (217,0) (218,0.0006685653) (219,0) (220,0.0019277297) (221,0) (222,0.00053238793) (223,0) (224,0.00033555817) (225,0) (226,0.0011993941) (227,0) (228,0.0013401555) (229,0) (230,0.0008739427) (231,0) (232,0.0006730265) (233,0) (234,0.001010199) (235,0) (236,0.001345757) (237,0) (238,0.00033300716) (239,0) (240,0) (241,0) (242,0.00033300716) (243,0) (244,0.0003358994) (245,0) (246,0.0014042975) (247,0) (248,0.00033555817) (249,0) (250,0.00034001927) (251,0) (252,0.0012076347) (253,0) (254,0.0003358994) (255,0) (256,0.0006715902) (257,0) (258,0.0010098576) (259,0) (260,0.00054093555) (261,0) (262,0.0008690962) (263,0) (264,0.0003356908) (265,0) (266,0.00034001927) (267,0) (268,0.00067429943) (269,0) (270,0.0004095508) (271,0) (272,0) (273,0) (274,0.0004030793) (275,0) (276,0.0006388655) (277,0) (278,0.00081237976) (279,0) (280,0.0004026698) (281,0) (282,0.0004026698) (283,0) (284,0.0012135219) (285,0) (286,0) (287,0) (288,0.0010157876) (289,0) (290,0) (291,0) (292,0) (293,0) (294,0) (295,0) (296,0.0010070724) (297,0) (298,0) (299,0) (300,0) (301,0) (302,0.0010066745) (303,0) (304,0) (305,0) (306,0) (307,0) (308,0) (309,0) (310,0) (311,0) (312,0.0020141448)};\addlegendentry{\xPolarizedxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%[ 	"bipartite product", 	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$", ]  - 0
+	%\end{center}
+	\caption{\captionprologue [
+	"bipartite product",
+	"$\mathrm{offered load}\ge\mathrm{accepted load}+0.05$",
+]
+}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\clearpage\tiny
+The following versions used in the simulations.\\\begin{itemize}
+\item heads/cristina-fusionada-dirty-a5b9df05b430f17a72b14eabac2b4ce9ae74ee74(0.6.3)
+\end{itemize}
+\sloppy\tt \textit{Configuration}\{
+\newline\mbox{}\hskip 1em {\bf{random\_seed}}: {\bf ![} 42, 935, 128643 {\bf]},
+\newline\mbox{}\hskip 1em {\bf{warmup}}: 20000,
+\newline\mbox{}\hskip 1em {\bf{measured}}: 50000,
+\newline\mbox{}\hskip 1em {\bf{general\_frequency\_divisor}}: 2,
+\newline\mbox{}\hskip 1em {\bf{topology}}: \textit{OFT}\{ {\bf{height}}: 1, {\bf{prime}}: 17, {\bf{servers\_per\_leaf}}: 18, {\bf{legend\_name}}: "\verb|OFT over the projective plane of 17 points|" \},
+\newline\mbox{}\hskip 1em {\bf{traffic}}: \textit{HomogeneousTraffic}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{pattern}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Uniform}\{ {\bf{legend\_name}}: "\verb|uniform|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500, {\bf{legend\_name}}: "\verb|random server permutation|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{CartesianTransform}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{sides}}: [ 18, 614 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{patterns}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{Identity},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500 \}],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|random switch permutation|"\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Product}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{block\_size}}: 5526,
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{block\_pattern}}: \textit{Uniform},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{global\_pattern}}: \textit{CartesianTransform}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{sides}}: [ 2 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{shift}}: [ 1 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb||"\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|bipartite product|"\}{\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{servers}}: 11052,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{load}}: {\bf ![} 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5 {\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{message\_size}}: 16\},
+\newline\mbox{}\hskip 1em {\bf{maximum\_packet\_size}}: 16,
+\newline\mbox{}\hskip 1em {\bf{router}}: \textit{InputOutput}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channels}}: 2,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channel\_policies}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{MapHop}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{hop\_to\_policy}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\}]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{VecLabel}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{label\_vector}}: [ 0, 64, 80 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{OccupancyFunction}\{ {\bf{label\_coefficient}}: 1, {\bf{occupancy\_coefficient}}: 1, {\bf{product\_coefficient}}: 0, {\bf{constant\_coefficient}}: 0, {\bf{use\_internal\_space}}: true, {\bf{use\_neighbour\_space}}: true, {\bf{aggregate}}: true \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{OccupancyFunction}\{ {\bf{label\_coefficient}}: 1, {\bf{occupancy\_coefficient}}: 1, {\bf{product\_coefficient}}: 0, {\bf{constant\_coefficient}}: 0, {\bf{use\_internal\_space}}: true, {\bf{use\_neighbour\_space}}: true, {\bf{aggregate}}: false \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{LowestLabel},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{EnforceFlowControl},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Random}],
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allocator}}: \textit{Random},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{buffer\_size}}: 128,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{bubble}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{flit\_size}}: 16,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{intransit\_priority}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allow\_request\_busy\_port}}: true,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{output\_buffer\_size}}: 64,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_frequency\_divisor}}: 1,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_delay}}: 2\},
+\newline\mbox{}\hskip 1em {\bf{routing}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \textit{Polarized}\{ {\bf{include\_labels}}: true, {\bf{strong}}: false, {\bf{legend\_name}}: "\verb|Polarized|" \}{\bf]},
+\newline\mbox{}\hskip 1em {\bf{link\_classes}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \}],
+\newline\mbox{}\hskip 1em {\bf{launch\_configurations}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{Slurm}\{ {\bf{job\_pack\_size}}: 1, {\bf{time}}: "\verb|3-00:00:00|" \}]\}
+\end{document}
+

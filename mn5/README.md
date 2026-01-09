@@ -1,0 +1,15 @@
+- **prueba-01**: RFC de 50k con elefantes y ratones
+- **prueba-03**: RFC de 50K
+- **prueba-04**: RFC de 100k (solo 55/150)
+- **prueba-09**: RFC de 11160 u=16
+- **prueba-10**: RFC de 14040 u=16
+- **prueba-11**: RFC de 16560 u=16
+- **prueba-12**: RFC de 10944 u=12
+- **prueba-13**: RFC de 13824 u=12
+- **prueba-14**: RFC de 16704 u=12
+- **prueba-15**: RFC de 22176 u=20 cota=4
+- **prueba-16**: RFC de 22176 u=20 cota=6
+- **prueba-17**: RFC de 22176 u=20 cota=8
+- **prueba-18**: RFC de 22176 u=22 cota=4
+- **prueba-19**: RFC de 22176 u=22 cota=6
+- **prueba-20**: RFC de 22176 u=22 cota=8

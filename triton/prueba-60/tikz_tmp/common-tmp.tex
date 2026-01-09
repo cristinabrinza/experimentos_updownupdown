@@ -1,0 +1,1033 @@
+
+\documentclass[a4paper, 12pt, fleqn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{amsthm}
+\usepackage{color}
+
+%\usepackage[cm]{fullpage}
+\usepackage[paper=a4paper,margin=1cm,includehead=true]{geometry}
+
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usetikzlibrary{calc,external,patterns}
+\usepgfplotslibrary{statistics}%for boxplots
+\tikzexternaldisable
+\ifnum\pdfshellescape=1
+% -shell-escape is enabled. We may generate figures.
+\tikzexternalize
+\else
+% -shell-escape is disabled (or 2=restricted?). We cannot generate figures, but we may read them.
+\tikzexternalize[
+	mode=graphics if exists,% does not require -shell-escape, does not generate figures but uses them if available
+]
+\fi
+
+\usepackage[bookmarks=true]{hyperref}
+
+
+%% -- common pgfplots prelude --
+\newenvironment{experimentfigure}{\begin{figure}[H]\tikzexternalenable}{\tikzexternaldisable\end{figure}}
+%\newenvironment{experimentfigure}{\begin{figure*}}{\end{figure*}}
+\newcommand{\kindseparator}{\hskip 0ex{}}
+\pgfplotsset{compat=newest}
+\makeatletter
+%required for fill plus pattern on boxplot
+\tikzset{nomorepostaction/.code=\let\tikz@postactions\pgfutil@empty}
+\makeatother
+\pgfplotsset{minor grid style={dashed,very thin, color=blue!15}}
+\pgfplotsset{major grid style={very thin, color=black!30}}
+\pgfplotsset{
+	automatically generated axis/.style={
+		%default: height=207pt, width=240pt. 240:207 ~~ 7:6
+		%height=115pt,%may fit 3figures with 1 line caption
+		height=105pt,%may fit 3figures with 2 line caption
+		width=174pt,
+		scaled ticks=false,
+		xticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	automatically generated symbolic/.style={
+		height=105pt,
+		width=500pt,
+		xticklabel style={font=\tiny,rotate=90},
+		yticklabel style={font=\tiny,/pgf/number format/.cd, fixed,/tikz/.cd},% formattin ticks' labels
+		x label style={at={(ticklabel cs:0.5, -5pt)},name={x label},anchor=north,font=\scriptsize},
+		y label style={at={(ticklabel cs:0.5, -5pt)},name={y label},anchor=south,font=\scriptsize},
+	},
+	first kind/.style={
+		%The first axis on each line of plots
+		%legend style={overlay,at={(0.50,1.05)},anchor=south,font=\scriptsize,fill=none},
+		%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize,fill=none},
+		%legend style={at={($(axis description cs:0.00,1.01)!(current page.center)!(axis description cs:1.00,1.01)$)},anchor=south,font=\scriptsize,fill=none},
+		legend style={font=\scriptsize,fill=none},
+		legend columns=2,legend cell align=left,
+	},
+	posterior kind/.style={
+		%Axis following the first on each line of plots
+		%legend style={at={(0.50,1.05)},overlay,anchor=south,font=\tiny,fill=none},
+		legend style={draw=none},
+	},
+}
+\def\timetickcode{%
+	%\pgfkeys{/pgf/fpu}%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfkeys{/pgf/fpu=true}%
+	\pgfmathparse{\tick}%
+	%\typeout{tick=\tick, math=\pgfmathresult}%
+	\edef\tmp{\pgfmathresult}%
+	%\pgfmathsetmacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=false}%
+	%\pgfmathtruncatemacro\xseconds{Mod(\tmp,60)}%
+	%\pgfkeys{/pgf/fpu=true}%
+	%\typeout{total seconds=\tmp}%
+	%\pgfmathparse{\tmp/60}\typeout{tmp/60=\pgfmathresult}%
+	%\pgfmathparse{floor(\tmp/60)}\typeout{floor(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{round(\tmp/60)}\typeout{round(tmp/60)=\pgfmathresult}%
+	%\pgfmathparse{int(\tmp/60)}\typeout{int(tmp/60)=\pgfmathresult}%
+	\pgfmathtruncatemacro\seconds{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated seconds=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \seconds)/60}%
+	%\typeout{total minutes=\tmp}%
+	%\pgfmathtruncatemacro\minutes{Mod(\tmp,60)}%
+	\pgfmathtruncatemacro\minutes{\tmp-60*floor(\tmp/60)}%
+	%\typeout{truncated minutes=\seconds}%
+	\pgfmathtruncatemacro\tmp{(\tmp - \minutes)/60}%
+	%\typeout{total hours=\tmp}%
+	%\pgfmathtruncatemacro\hours{Mod(\tmp,24)}%
+	\pgfmathtruncatemacro\hours{\tmp-24*floor(\tmp/24)}%
+	%\typeout{truncated hours=\hours}%
+	\pgfmathtruncatemacro\days{(\tmp - \hours)/24}%
+	%{\tiny\days-\hours:\minutes:\seconds}%
+	\ifnum\days=0%
+		{\tiny\hours:\minutes:\seconds}%
+	\else%
+		{\tiny\days-\hours:\minutes}%
+	\fi%
+	%{\tiny\tick}%
+}
+\def\memorytickcode{%
+	\pgfkeys{/pgf/fpu,/pgf/fpu/output format=fixed}%
+	%\pgfmathprintnumber[sci,sci zerofill,precision=1]{\tick}%
+	\pgfmathtruncatemacro\unitcase{log2(\tick+0.001)/10+1.1}%We add a byte to keep the log2 sensible.
+	%\pgfmathfloatifflags{}
+	\pgfmathparse{\tick / pow(1024,\unitcase-1)}%
+	\pgfmathprintnumber{\pgfmathresult}%
+	\ifcase\unitcase B%0
+		\or KB%1
+		\or MB%2
+		\or GB%3
+		\or TB%4
+		\else +1024,\pgfmathprintnumber{unitcase}B%
+	\fi%
+}
+\tikzset{
+	automatically generated plot/.style={
+		%/pgfplots/error bars/.cd,error bar style={ultra thick},x dir=both, y dir=both,
+		/pgfplots/error bars/x dir=both,
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/x explicit,
+		/pgfplots/error bars/y explicit,
+		/pgfplots/error bars/error bar style={ultra thin,solid},
+		/tikz/mark options={solid},
+	},
+	automatically generated bar plot/.style={
+		/pgfplots/error bars/y dir=both,
+		/pgfplots/error bars/y explicit,
+	},
+	automatically generated boxplot/.style={
+		%/pgfplots/boxplot={
+		%	box extend=0.1,
+		%	every average/.style={/tikz/mark=*},
+		%},
+	},
+	%/pgf/images/aux in dpth=true,
+	x time ticks/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\timetickcode},
+	},
+	y time ticks/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\timetickcode}
+	},
+	x memory ticks from kilobytes/.style={
+		/pgfplots/scaled x ticks=false,
+		/pgfplots/xticklabel={\memorytickcode}
+	},
+	y memory ticks from kilobytes/.style={
+		/pgfplots/scaled y ticks=false,
+		/pgfplots/yticklabel={\memorytickcode}
+	},
+}
+
+
+%% -- experiment-local prelude
+\newcommand\captionprologue{X: }
+\newcommand\experimenttitle{prueba-60/common.pdf (all 1050 done)}
+\newcommand\experimentheader{\tiny prueba-60:common.pdf (all 1050 done)\\pdflatex on \today\\version=heads/cristina-dev-5211bec043631b94efa42f01b75c343f35c44b39(0.6.3)}
+\tikzset{xkxRIRVIx/.style={automatically generated plot,red,solid,mark=o}}
+\tikzset{xkxRIRVIxbar/.style={automatically generated bar plot,fill=red!20,postaction={pattern=horizontal lines},}}
+\tikzset{xkxRIRVIxboxplot/.style={automatically generated boxplot,fill=red!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\tikzset{xkxRIRVIIIx/.style={automatically generated plot,green,dashed,mark=square}}
+\tikzset{xkxRIRVIIIxbar/.style={automatically generated bar plot,fill=green!20,postaction={pattern=grid},}}
+\tikzset{xkxRIRVIIIxboxplot/.style={automatically generated boxplot,fill=green!20,every path/.style={postaction={nomorepostaction,pattern=grid},}}}
+\tikzset{xkxRIIRx/.style={automatically generated plot,blue,dotted,mark=triangle}}
+\tikzset{xkxRIIRxbar/.style={automatically generated bar plot,fill=blue!20,postaction={pattern=crosshatch},}}
+\tikzset{xkxRIIRxboxplot/.style={automatically generated boxplot,fill=blue!20,every path/.style={postaction={nomorepostaction,pattern=crosshatch},}}}
+\tikzset{xkxRIIRIIx/.style={automatically generated plot,black,dash dot,mark=star}}
+\tikzset{xkxRIIRIIxbar/.style={automatically generated bar plot,fill=black!20,postaction={pattern=dots},}}
+\tikzset{xkxRIIRIIxboxplot/.style={automatically generated boxplot,fill=black!20,every path/.style={postaction={nomorepostaction,pattern=dots},}}}
+\tikzset{xkxRIIRIVx/.style={automatically generated plot,violet,solid,mark=diamond}}
+\tikzset{xkxRIIRIVxbar/.style={automatically generated bar plot,fill=violet!20,postaction={pattern=north east lines},}}
+\tikzset{xkxRIIRIVxboxplot/.style={automatically generated boxplot,fill=violet!20,every path/.style={postaction={nomorepostaction,pattern=north east lines},}}}
+\tikzset{xkxRIIRVIx/.style={automatically generated plot,orange,dashed,mark=Mercedes star flipped}}
+\tikzset{xkxRIIRVIxbar/.style={automatically generated bar plot,fill=orange!20,postaction={pattern=vertical lines},}}
+\tikzset{xkxRIIRVIxboxplot/.style={automatically generated boxplot,fill=orange!20,every path/.style={postaction={nomorepostaction,pattern=vertical lines},}}}
+\tikzset{xkxRIIRVIIIx/.style={automatically generated plot,lightgray,dotted,mark=o}}
+\tikzset{xkxRIIRVIIIxbar/.style={automatically generated bar plot,fill=lightgray!20,postaction={pattern=horizontal lines},}}
+\tikzset{xkxRIIRVIIIxboxplot/.style={automatically generated boxplot,fill=lightgray!20,every path/.style={postaction={nomorepostaction,pattern=horizontal lines},}}}
+\def\xkxRIIRxtext{"k=20"}
+\def\xkxRIIRVIxtext{"k=26"}
+\def\xkxRIRVIxtext{"k=16"}
+\def\xkxRIIRIIxtext{"k=22"}
+\def\xkxRIRVIIIxtext{"k=18"}
+\def\xkxRIIRVIIIxtext{"k=28"}
+\def\xkxRIIRIVxtext{"k=24"}
+
+
+\newcommand\autor{Cantabrian Agile Modular Interconnection Open Simulator}
+\hypersetup{
+	unicode=false,
+	pdftoolbar=true,
+	pdfmenubar=true,
+	pdffitwindow=true,
+	pdftitle={\experimenttitle},
+	pdfauthor={\autor},
+	pdfsubject={},
+	pdfnewwindow=true,
+	pdfkeywords={},
+	pdfpagemode=None,
+	colorlinks=false,
+	linkcolor=red,
+	citecolor=green,
+	filecolor=magenta,
+	urlcolor=cyan,
+	pdfborder={0 0 0},
+}
+\begin{document}
+\pagestyle{myheadings}
+\markright{\experimentheader}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIR-common-selectorxuniformx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIR-common-xuniformx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIR-common-xuniformx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxuniformx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIR-common-xuniformx,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.09996913) (0.2,0.20003779) (0.3,0.30010435) (0.4,0.40015385) (0.5,0.5000978) (0.6,0.60003) (0.7,0.6997996) (0.8,0.7998629) (0.8999999,0.8169446) (1,0.81761235)};\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.09999999) (0.2,0.20000406) (0.3,0.30004945) (0.4,0.40006652) (0.5,0.50003785) (0.6,0.59987336) (0.7,0.69994646) (0.8,0.7998225) (0.8999999,0.8212983) (1,0.82127905)};\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.0999636) (0.2,0.200007) (0.3,0.30003014) (0.4,0.40016803) (0.5,0.5001557) (0.6,0.5998995) (0.7,0.69993734) (0.8,0.7996575) (0.8999999,0.8242991) (1,0.8235933)};\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.10000498) (0.2,0.20001787) (0.3,0.3000928) (0.4,0.4001565) (0.5,0.5001783) (0.6,0.6000199) (0.7,0.699897) (0.8,0.8000286) (0.8999999,0.8263321) (1,0.8255798)};\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.10001289) (0.2,0.19996335) (0.3,0.30009088) (0.4,0.40023103) (0.5,0.5002064) (0.6,0.6000884) (0.7,0.700043) (0.8,0.8002491) (0.8999999,0.82744557) (1,0.82811743)};\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.09998917) (0.2,0.19995795) (0.3,0.30006596) (0.4,0.40017185) (0.5,0.5000847) (0.6,0.599953) (0.7,0.70005304) (0.8,0.8001322) (0.8999999,0.82996494) (1,0.8298208)};\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.099976964) (0.2,0.19999547) (0.3,0.2999917) (0.4,0.40017137) (0.5,0.50013286) (0.6,0.5999171) (0.7,0.6999219) (0.8,0.799918) (0.8999999,0.8313951) (1,0.8312393)};\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxuniformx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.09996913,24.792198) (0.20003779,28.03656) (0.30010435,32.20122) (0.40015385,37.75377) (0.5000978,45.559387) (0.60003,57.251423) (0.6997996,77.46508) (0.7998629,148.80798) (0.8169446,710.76556) (0.81761235,788.65155)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.09999999,24.793482) (0.20000406,28.02642) (0.30004945,32.177055) (0.40006652,37.754063) (0.50003785,45.547424) (0.59987336,57.173885) (0.69994646,77.30901) (0.7998225,143.8517) (0.8212983,703.8755) (0.82127905,785.419)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.0999636,24.793417) (0.200007,28.02037) (0.30003014,32.17698) (0.40016803,37.780197) (0.5001557,45.52353) (0.5998995,57.166195) (0.69993734,77.21206) (0.7996575,140.37993) (0.8242991,698.04425) (0.8235933,784.55804)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.10000498,24.803766) (0.20001787,28.038702) (0.3000928,32.200233) (0.4001565,37.74779) (0.5001783,45.50389) (0.6000199,57.08957) (0.699897,77.001076) (0.8000286,138.28777) (0.8263321,695.3586) (0.8255798,783.39276)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.10001289,24.795189) (0.19996335,28.029665) (0.30009088,32.19969) (0.40023103,37.759857) (0.5002064,45.48204) (0.6000884,57.08594) (0.700043,76.968254) (0.8002491,136.13976) (0.82744557,693.4677) (0.82811743,781.0686)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.09998917,24.795477) (0.19995795,28.023531) (0.30006596,32.193935) (0.40017185,37.749767) (0.5000847,45.454357) (0.599953,56.99909) (0.70005304,76.98771) (0.8001322,135.6905) (0.82996494,689.57715) (0.8298208,780.36005)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.099976964,24.798521) (0.19999547,28.013939) (0.2999917,32.182568) (0.40017137,37.743057) (0.50013286,45.440872) (0.5999171,56.97556) (0.6999219,76.77347) (0.799918,134.70241) (0.8313951,686.9058) (0.8312393,779.1355)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxuniformx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.9936428) (0.2,0.9969056) (0.3,0.9979364) (0.4,0.998461) (0.5,0.9987413) (0.6,0.99895364) (0.7,0.99909586) (0.8,0.9992245) (0.8999999,0.9993403) (1,0.99928206)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.9938183) (0.2,0.99683493) (0.3,0.9978685) (0.4,0.99842644) (0.5,0.998728) (0.6,0.9989492) (0.7,0.9991054) (0.8,0.9992272) (0.8999999,0.99937075) (1,0.9992754)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.99367577) (0.2,0.9967753) (0.3,0.99789447) (0.4,0.998435) (0.5,0.9987293) (0.6,0.99897003) (0.7,0.9990771) (0.8,0.99924475) (0.8999999,0.99940103) (1,0.99926597)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.9936082) (0.2,0.9967776) (0.3,0.9978733) (0.4,0.99835986) (0.5,0.998723) (0.6,0.9989407) (0.7,0.9991018) (0.8,0.9992358) (0.8999999,0.99939984) (1,0.99929005)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.99375254) (0.2,0.99676085) (0.3,0.99789447) (0.4,0.99838156) (0.5,0.99871284) (0.6,0.998955) (0.7,0.9990799) (0.8,0.99922705) (0.8999999,0.9993966) (1,0.9993146)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.9937191) (0.2,0.99692386) (0.3,0.9978853) (0.4,0.9983875) (0.5,0.9987517) (0.6,0.998965) (0.7,0.9991143) (0.8,0.99919033) (0.8999999,0.99942905) (1,0.9993429)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.99357986) (0.2,0.9967374) (0.3,0.99787444) (0.4,0.99846584) (0.5,0.9987319) (0.6,0.9989481) (0.7,0.9991041) (0.8,0.99924725) (0.8999999,0.9994331) (1,0.9993344)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxuniformx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"uniform"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0,0.0072945612) (1,0) (2,0.9668577) (3,0) (4,0.025847686)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0,0.0072759534) (1,0) (2,0.963886) (3,0) (4,0.028838046)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0,0.0072643287) (1,0) (2,0.9612682) (3,0) (4,0.031467427)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0,0.0072769565) (1,0) (2,0.9588927) (3,0) (4,0.03383029)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0,0.00727241) (1,0) (2,0.9568273) (3,0) (4,0.035900306)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0,0.0072612944) (1,0) (2,0.95487756) (3,0) (4,0.03786123)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0,0.007277469) (1,0) (2,0.953191) (3,0) (4,0.039531592)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"uniform" - 3
+	%\end{center}
+	\caption{\captionprologue "uniform"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxserverxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIR-common-xrandomxserverxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIR-common-xrandomxserverxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxserverxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIR-common-xrandomxserverxpermutationx,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.09994099) (0.2,0.1998663) (0.3,0.29997113) (0.4,0.4000753) (0.5,0.49986684) (0.6,0.5997655) (0.7,0.69919604) (0.8,0.67655635) (0.8999999,0.64382964) (1,0.619096)};\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.09994634) (0.2,0.19994383) (0.3,0.30002928) (0.4,0.39977756) (0.5,0.50000364) (0.6,0.5998217) (0.7,0.69951445) (0.8,0.68962854) (0.8999999,0.66100097) (1,0.6313088)};\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.099946804) (0.2,0.19996893) (0.3,0.29996458) (0.4,0.39994094) (0.5,0.49982503) (0.6,0.59982246) (0.7,0.6994774) (0.8,0.6992555) (0.8999999,0.6711194) (1,0.6436216)};\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.09992508) (0.2,0.19996063) (0.3,0.30001196) (0.4,0.39989862) (0.5,0.49987552) (0.6,0.5998492) (0.7,0.69961375) (0.8,0.7084675) (0.8999999,0.6822028) (1,0.65575075)};\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.099936195) (0.2,0.1999687) (0.3,0.29993975) (0.4,0.40001145) (0.5,0.49993256) (0.6,0.5997754) (0.7,0.69996196) (0.8,0.71641785) (0.8999999,0.6900119) (1,0.66196656)};\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.09991795) (0.2,0.1999032) (0.3,0.2999163) (0.4,0.4000735) (0.5,0.49994043) (0.6,0.5997417) (0.7,0.6996324) (0.8,0.7233932) (0.8999999,0.69819146) (1,0.66963524)};\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.09991077) (0.2,0.1998695) (0.3,0.3000405) (0.4,0.39986193) (0.5,0.50011104) (0.6,0.5999171) (0.7,0.69963056) (0.8,0.72951025) (0.8999999,0.7042553) (1,0.6792987)};\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxserverxpermutationx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.09994099,24.041483) (0.1998663,26.602613) (0.29997113,30.301855) (0.4000753,35.817028) (0.49986684,44.126297) (0.5997655,58.344036) (0.69919604,109.96351) (0.67655635,745.84985) (0.64382964,973.3343) (0.619096,1110.4125)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.09994634,24.043707) (0.19994383,26.604403) (0.30002928,30.29996) (0.39977756,35.7086) (0.50000364,43.97819) (0.5998217,57.758556) (0.69951445,96.96438) (0.68962854,710.07733) (0.66100097,932.57416) (0.6313088,1083.5358)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.099946804,24.041199) (0.19996893,26.612337) (0.29996458,30.297007) (0.39994094,35.67542) (0.49982503,43.775547) (0.59982246,57.11758) (0.6994774,90.56412) (0.6992555,682.57446) (0.6711194,910.3366) (0.6436216,1055.4744)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.09992508,24.0507) (0.19996063,26.599787) (0.30001196,30.288492) (0.39989862,35.659256) (0.49987552,43.677155) (0.5998492,56.66548) (0.69961375,87.73422) (0.7084675,654.6784) (0.6822028,888.6975) (0.65575075,1031.9531)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.099936195,24.04328) (0.1999687,26.612267) (0.29993975,30.284517) (0.40001145,35.615627) (0.49993256,43.55632) (0.5997754,56.299084) (0.69996196,85.330536) (0.71641785,633.7046) (0.6900119,874.6718) (0.66196656,1020.876)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.09991795,24.032782) (0.1999032,26.600927) (0.2999163,30.279816) (0.4000735,35.600174) (0.49994043,43.42479) (0.5997417,56.002686) (0.6996324,83.60846) (0.7233932,612.6469) (0.69819146,859.0079) (0.66963524,1008.6206)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.09991077,24.037146) (0.1998695,26.606089) (0.3000405,30.290573) (0.39986193,35.561817) (0.50011104,43.389652) (0.5999171,55.771748) (0.69963056,82.35319) (0.72951025,588.9832) (0.7042553,849.9932) (0.6792987,991.8226)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxserverxpermutationx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.99334925) (0.2,0.9963756) (0.3,0.99748856) (0.4,0.99799603) (0.5,0.99831265) (0.6,0.99850255) (0.7,0.9985804) (0.8,0.96789026) (0.8999999,0.9385188) (1,0.9174626)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.99329066) (0.2,0.9965034) (0.3,0.99751836) (0.4,0.997998) (0.5,0.9983551) (0.6,0.9985121) (0.7,0.9986605) (0.8,0.97160935) (0.8999999,0.94464546) (1,0.92345256)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.9932614) (0.2,0.9964328) (0.3,0.9974678) (0.4,0.99799603) (0.5,0.99832445) (0.6,0.99854106) (0.7,0.99867505) (0.8,0.97445416) (0.8999999,0.94726545) (1,0.927139)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.9933503) (0.2,0.99645394) (0.3,0.99752146) (0.4,0.99799204) (0.5,0.998317) (0.6,0.9985239) (0.7,0.99867195) (0.8,0.9768784) (0.8999999,0.9513083) (1,0.93270373)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.9933214) (0.2,0.99640083) (0.3,0.9974583) (0.4,0.9980109) (0.5,0.9983218) (0.6,0.9985263) (0.7,0.99867034) (0.8,0.97934705) (0.8999999,0.9538538) (1,0.93425244)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.99320984) (0.2,0.9963555) (0.3,0.99748486) (0.4,0.9979728) (0.5,0.99834067) (0.6,0.9985278) (0.7,0.9986964) (0.8,0.98119456) (0.8999999,0.9556105) (1,0.937344)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.99323267) (0.2,0.9963322) (0.3,0.9974799) (0.4,0.9979537) (0.5,0.99827796) (0.6,0.9985574) (0.7,0.99867696) (0.8,0.9824815) (0.8999999,0.9582804) (1,0.94202375)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxserverxpermutationx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random server permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0,0.007637001) (1,0) (2,0.92704165) +- (0,0.0666761) (3,0) (4,0.06532122) +- (0,0.06551018)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0,0.0075803413) (1,0) (2,0.92325413) +- (0,0.07073518) (3,0) (4,0.06916544) +- (0,0.06964132)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0,0.0075128134) (1,0) (2,0.9200553) +- (0,0.07434516) (3,0) (4,0.07243192) +- (0,0.07330565)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0,0.0074689672) (1,0) (2,0.9170231) +- (0,0.077624045) (3,0) (4,0.07550784) +- (0,0.0766667)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0,0.0074582705) (1,0) (2,0.91432667) +- (0,0.080604866) (3,0) (4,0.07821516) +- (0,0.07968401)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0,0.0074041393) (1,0) (2,0.9119698) +- (0,0.08327508) (3,0) (4,0.08062614) +- (0,0.08240232)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0,0.007389192) (1,0) (2,0.91007674) +- (0,0.08536358) (3,0) (4,0.082534075) +- (0,0.08451385)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random server permutation" - 3
+	%\end{center}
+	\caption{\captionprologue "random server permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxswitchxpermutationx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIR-common-xrandomxswitchxpermutationx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIR-common-xrandomxswitchxpermutationx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxswitchxpermutationx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIR-common-xrandomxswitchxpermutationx,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.09765675) (0.2,0.19535738) (0.3,0.292729) (0.4,0.3339703) (0.5,0.3348662) (0.6,0.33486855) (0.7,0.33491763) (0.8,0.33486295) (0.8999999,0.33486828) (1,0.33482155)};\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.09765124) (0.2,0.19544859) (0.3,0.29286534) (0.4,0.33994162) (0.5,0.34077287) (0.6,0.3405765) (0.7,0.3404311) (0.8,0.34036863) (0.8999999,0.34049335) (1,0.34095564)};\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.097679615) (0.2,0.19537534) (0.3,0.2928375) (0.4,0.3447192) (0.5,0.34556282) (0.6,0.3451465) (0.7,0.3451742) (0.8,0.3455093) (0.8999999,0.34538504) (1,0.34508014)};\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.0976246) (0.2,0.1953369) (0.3,0.29293823) (0.4,0.34886864) (0.5,0.34933618) (0.6,0.3493724) (0.7,0.34944084) (0.8,0.3491993) (0.8999999,0.34976634) (1,0.34912804)};\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.097670056) (0.2,0.19537495) (0.3,0.29317594) (0.4,0.35322353) (0.5,0.3529129) (0.6,0.35315862) (0.7,0.3531855) (0.8,0.3530233) (0.8999999,0.35307744) (1,0.35317525)};\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.09766548) (0.2,0.19538623) (0.3,0.2932181) (0.4,0.35576066) (0.5,0.35556385) (0.6,0.3555777) (0.7,0.35602605) (0.8,0.355731) (0.8999999,0.35595855) (1,0.35578546)};\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.09761009) (0.2,0.19528891) (0.3,0.2925477) (0.4,0.3598114) (0.5,0.35921463) (0.6,0.35894248) (0.7,0.35894457) (0.8,0.35896194) (0.8999999,0.35925236) (1,0.35892054)};\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxswitchxpermutationx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.09765675,24.236237) (0.19535738,32.371204) (0.292729,106.47714) (0.3339703,1487.0928) (0.3348662,1942.5201) (0.33486855,1999.1484) (0.33491763,2017.8926) (0.33486295,2028.006) (0.33486828,2033.476) (0.33482155,2039.3954)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.09765124,24.239904) (0.19544859,32.094784) (0.29286534,92.99692) (0.33994162,1425.7418) (0.34077287,1937.7714) (0.3405765,2004.7247) (0.3404311,2024.598) (0.34036863,2035.5308) (0.34049335,2042.4352) (0.34095564,2042.1635)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.097679615,24.226006) (0.19537534,31.935934) (0.2928375,93.85566) (0.3447192,1388.1426) (0.34556282,1946.9127) (0.3451465,2013.6344) (0.3451742,2033.1952) (0.3455093,2040.7386) (0.34538504,2048.3337) (0.34508014,2055.536)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.0976246,24.198343) (0.1953369,31.749453) (0.29293823,79.58193) (0.34886864,1336.6378) (0.34933618,1948.1202) (0.3493724,2017.0592) (0.34944084,2035.3722) (0.3491993,2048.2617) (0.34976634,2050.6301) (0.34912804,2059.3794)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.097670056,24.216074) (0.19537495,31.498343) (0.29317594,73.44677) (0.35322353,1292.8733) (0.3529129,1960.549) (0.35315862,2025.3359) (0.3531855,2045.8739) (0.3530233,2057.7678) (0.35307744,2064.49) (0.35317525,2068.0984)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.09766548,24.220428) (0.19538623,31.485207) (0.2932181,75.01496) (0.35576066,1229.9391) +- (0.0038706847,113.80102) (0.35556385,1969.8887) (0.3555777,2037.797) (0.35602605,2054.351) (0.355731,2066.9841) (0.35595855,2072.4482) (0.35578546,2077.2527)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.09761009,24.25474) (0.19528891,31.424881) (0.2925477,78.75132) (0.3598114,1153.7587) +- (0.002848426,103.59534) (0.35921463,1970.0123) (0.35894248,2043.8857) (0.35894457,2064.7551) (0.35896194,2075.7815) (0.35925236,2080.3894) (0.35892054,2088.153)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxswitchxpermutationx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.97060275) (0.2,0.9737616) (0.3,0.97468656) (0.4,0.96040994) (0.5,0.95572764) (0.6,0.9558954) (0.7,0.9558656) (0.8,0.9558542) (0.8999999,0.9558719) (1,0.95589733)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.9708693) (0.2,0.97387654) (0.3,0.9748568) (0.4,0.9621245) (0.5,0.9571565) (0.6,0.95711327) (0.7,0.95702046) (0.8,0.95678645) (0.8999999,0.9569318) (1,0.9568942)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.97042316) (0.2,0.9739211) (0.3,0.97472125) (0.4,0.9640592) (0.5,0.95970994) (0.6,0.95954514) (0.7,0.9594677) (0.8,0.9593931) (0.8999999,0.9595127) (1,0.95953536)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.97063667) (0.2,0.9738176) (0.3,0.9748702) (0.4,0.9652602) (0.5,0.96055865) (0.6,0.96003944) (0.7,0.9600722) (0.8,0.960203) (0.8999999,0.9600184) (1,0.9600664)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.9707675) (0.2,0.973834) (0.3,0.97491837) (0.4,0.96678084) (0.5,0.9622188) (0.6,0.96198016) (0.7,0.9623883) (0.8,0.9621021) (0.8999999,0.96198434) (1,0.9619355)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.9706337) (0.2,0.9738281) (0.3,0.97482586) (0.4,0.96740705) (0.5,0.9627116) (0.6,0.96255916) (0.7,0.96255165) (0.8,0.9626724) (0.8999999,0.9627685) (1,0.96263456)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.97060657) (0.2,0.9737895) (0.3,0.9745037) (0.4,0.96841383) (0.5,0.96314526) (0.6,0.9629693) (0.7,0.96279764) (0.8,0.9630127) (0.8999999,0.9629876) (1,0.9628427)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxrandomxswitchxpermutationx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"random switch permutation"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0,0) (1,0) (2,0.62026274) +- (0,0.18778114) (3,0) (4,0.3797373) +- (0,0.18778114)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0,0) (1,0) (2,0.5934687) +- (0,0.20527652) (3,0) (4,0.4065313) +- (0,0.20527652)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0,0) (1,0) (2,0.572389) +- (0,0.21943632) (3,0) (4,0.427611) +- (0,0.21943632)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0,0) (1,0) (2,0.553208) +- (0,0.23270696) (3,0) (4,0.446792) +- (0,0.23270695)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0,0) (1,0) (2,0.53849787) +- (0,0.24293582) (3,0) (4,0.4615022) +- (0,0.24293585)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0,0) (1,0) (2,0.5253021) +- (0,0.25170252) (3,0) (4,0.47469792) +- (0,0.25170255)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0,0) (1,0) (2,0.51331484) +- (0,0.26061672) (3,0) (4,0.48668513) +- (0,0.26061675)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"random switch permutation" - 3
+	%\end{center}
+	\caption{\captionprologue "random switch permutation"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIR-common-selectorxfixedxrandomx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIR-common-xfixedxrandomx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIR-common-xfixedxrandomx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxfixedxrandomx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIR-common-xfixedxrandomx,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.09997574) (0.2,0.19932027) (0.3,0.22449195) (0.4,0.22492146) (0.5,0.2277321) (0.6,0.23209544) (0.7,0.22922717) (0.8,0.23438092) (0.8999999,0.23093228) (1,0.23259155)};\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.09994044) (0.2,0.19924591) (0.3,0.21491681) (0.4,0.21208985) (0.5,0.21638173) (0.6,0.2184826) (0.7,0.21874289) (0.8,0.21656077) (0.8999999,0.21942337) (1,0.22334753)};\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.09994922) (0.2,0.19936647) (0.3,0.20223694) +- (0,0.013334334) (0.4,0.21117884) (0.5,0.20599426) (0.6,0.20525986) (0.7,0.2121767) (0.8,0.21335809) (0.8999999,0.21525808) (1,0.21543135)};\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.09997034) (0.2,0.19929926) (0.3,0.19623022) (0.4,0.20208776) (0.5,0.20546655) (0.6,0.1970857) (0.7,0.20255627) (0.8,0.1972996) +- (0,0.0110135535) (0.8999999,0.20769888) (1,0.2091309)};\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.09993502) (0.2,0.19929914) (0.3,0.1921615) (0.4,0.1999108) (0.5,0.19212262) (0.6,0.19391029) (0.7,0.19622093) (0.8,0.1940474) (0.8999999,0.19424139) (1,0.1998778)};\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.09998246) (0.2,0.19917662) (0.3,0.185991) (0.4,0.19315882) +- (0,0.010638564) (0.5,0.18836421) +- (0,0.010488211) (0.6,0.18919604) (0.7,0.1944912) +- (0,0.012460555) (0.8,0.19724213) (0.8999999,0.20176329) (1,0.1928177)};\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.099971645) (0.2,0.19928712) (0.3,0.18398158) (0.4,0.18995269) (0.5,0.18665998) (0.6,0.19306785) (0.7,0.18943451) (0.8,0.18978174) +- (0,0.010827959) (0.8999999,0.19614355) (1,0.19231658)};\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxfixedxrandomx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.09997574,25.303154) (0.19932027,88.51066) (0.22449195,2211.9104) (0.22492146,3329.3328) (0.2277321,3535.5632) +- (0.010928393,160.87404) (0.23209544,3615.3313) (0.22922717,3696.6594) +- (0.007708317,101.71683) (0.23438092,3640.739) (0.23093228,3709.6921) (0.23259155,3698.47)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.09994044,25.323938) (0.19924591,82.16487) (0.21491681,2362.7583) +- (0.006620796,144.61584) (0.21208985,3585.9736) +- (0.00433515,116.202934) (0.21638173,3782.9414) +- (0.006893155,130.17201) (0.2184826,3832.4397) (0.21874289,3871.1719) +- (0.010442989,163.8577) (0.21656077,3896.5574) (0.21942337,3896.3357) (0.22334753,3836.8137)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.09994922,25.321676) (0.19936647,82.18993) (0.20223694,2720.0452) +- (0.013334334,242.37152) (0.21117884,3624.1787) (0.20599426,3985.9414) +- (0.010424446,189.6102) (0.20525986,4058.034) +- (0.006672202,150.21402) (0.2121767,3988.881) (0.21335809,3997.2112) (0.21525808,3986.8972) (0.21543135,4027.1428) +- (0.009140208,143.68922)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.09997034,25.321373) (0.19929926,76.61591) (0.19623022,2882.8665) (0.20208776,3823.866) +- (0.00911282,138.70601) (0.20546655,4003.5498) (0.1970857,4217.9614) (0.20255627,4166.057) (0.1972996,4259.6587) +- (0.0110135535,182.54564) (0.20769888,4159.387) +- (0.008016502,135.34724) (0.2091309,4119.767) +- (0.008004521,90.949005)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.09993502,25.320135) (0.19929914,81.81924) (0.1921615,2985.51) +- (0.00997758,158.44482) (0.1999108,3858.037) +- (0.008486888,112.91694) (0.19212262,4303.389) +- (0.006699341,115.98113) (0.19391029,4320.412) +- (0.008675411,207.11803) (0.19622093,4336.26) (0.1940474,4381.539) +- (0.0077998135,111.63352) (0.19424139,4393.6274) (0.1998778,4286.0293) +- (0.0066865254,149.77238)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.09998246,25.323273) (0.19917662,84.182945) (0.185991,3273.4104) +- (0.007925087,156.61288) (0.19315882,4048.3967) +- (0.010638564,193.91077) (0.18836421,4306.409) +- (0.010488211,214.53178) (0.18919604,4448.248) +- (0.0063943234,91.72661) (0.1944912,4381.3433) +- (0.012460555,258.77542) (0.19724213,4306.4165) +- (0.0048356247,122.20203) (0.20176329,4278.163) +- (0.009810441,220.69757) (0.1928177,4444.7656) +- (0.0075708935,163.64291)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.099971645,25.309565) (0.19928712,79.43933) (0.18398158,3257.1858) (0.18995269,4190.583) +- (0.0075283353,103.929115) (0.18665998,4443.489) +- (0.0064950143,143.59908) (0.19306785,4344.015) +- (0.008721376,215.59007) (0.18943451,4415.347) +- (0.0030611814,116.50835) (0.18978174,4535.054) +- (0.010827959,244.8197) (0.19614355,4411.4375) +- (0.0064973882,172.388) (0.19231658,4479.2896) +- (0.00576853,112.53268)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxfixedxrandomx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.99345255) (0.2,0.99680144) (0.3,0.94633365) (0.4,0.90706843) (0.5,0.8903599) (0.6,0.8852462) +- (0,0.00584373) (0.7,0.88028604) (0.8,0.8756156) (0.8999999,0.87074375) +- (0.000000073000486,0.005741339) (1,0.8727545) +- (0,0.0055293045)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.99352455) (0.2,0.99686337) (0.3,0.9369157) (0.4,0.90192133) (0.5,0.8949693) +- (0,0.00700572) (0.6,0.88562137) (0.7,0.87897235) +- (0,0.006870764) (0.8,0.8654878) +- (0,0.006809366) (0.8999999,0.8667887) (1,0.8643939) +- (0,0.007048927)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.99384195) (0.2,0.99679595) (0.3,0.9323526) +- (0,0.007836682) (0.4,0.9051644) (0.5,0.8900097) (0.6,0.8780501) +- (0,0.010853724) (0.7,0.8782043) +- (0,0.008848952) (0.8,0.8719949) (0.8999999,0.86775225) +- (0.000000073000486,0.010078856) (1,0.86655456)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.993365) (0.2,0.996823) (0.3,0.92962414) +- (0,0.0050776824) (0.4,0.89557) +- (0,0.006648631) (0.5,0.89556646) +- (0,0.0067079174) (0.6,0.8778276) +- (0,0.0061809705) (0.7,0.8740894) (0.8,0.8582339) +- (0,0.012926656) (0.8999999,0.8652975) +- (0.000000073000486,0.010591769) (1,0.86376494)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.99373674) (0.2,0.9969027) (0.3,0.9254823) +- (0,0.01083416) (0.4,0.89835143) +- (0,0.010058521) (0.5,0.88616323) +- (0,0.0050224317) (0.6,0.876808) +- (0,0.0074743098) (0.7,0.8655178) +- (0,0.0100302305) (0.8,0.86080647) (0.8999999,0.8571575) +- (0.000000073000486,0.0059680687) (1,0.85528725) +- (0,0.005794823)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.9936698) (0.2,0.99674654) (0.3,0.9274885) +- (0,0.008133748) (0.4,0.90397424) +- (0,0.014955998) (0.5,0.8857836) +- (0,0.00933665) (0.6,0.8838444) +- (0,0.0077977367) (0.7,0.87799215) +- (0,0.0067380946) (0.8,0.8703637) +- (0,0.007779881) (0.8999999,0.86292267) +- (0.000000073000486,0.0077928104) (1,0.8550215) +- (0,0.0066676005)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.9935333) (0.2,0.9968681) (0.3,0.92468756) (0.4,0.9077902) +- (0,0.006017801) (0.5,0.89431745) (0.6,0.87658924) +- (0,0.0073530874) (0.7,0.8749793) (0.8,0.8629561) +- (0,0.012887816) (0.8999999,0.86028045) +- (0.000000073000486,0.012220656) (1,0.8600588) +- (0,0.006281061)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxfixedxrandomx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"fixed random"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0,0.011088675) (1,0) (2,0.7566169) +- (0,0.11411244) (3,0) (4,0.23229447) +- (0,0.11134444)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0,0.0119191995) (1,0) (2,0.7325104) +- (0,0.12662612) (3,0) (4,0.2555705) +- (0,0.12339714)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0,0.012413257) (1,0) (2,0.7110101) +- (0,0.13763879) (3,0) (4,0.27657667) +- (0,0.13418987)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0,0.013071788) (1,0) (2,0.6909824) +- (0,0.14786826) (3,0) (4,0.2959458) +- (0,0.14408615)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0,0.013657328) (1,0) (2,0.673297) +- (0,0.1564086) (3,0) (4,0.3130456) +- (0,0.15230359)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0,0.013779173) (1,0) (2,0.6581744) +- (0,0.16328496) (3,0) (4,0.32804638) +- (0,0.15911159)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0,0.013973279) (1,0) (2,0.6438038) +- (0,0.17058939) (3,0) (4,0.34222284) +- (0,0.1663333)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"fixed random" - 3
+	%\end{center}
+	\caption{\captionprologue "fixed random"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\begin{experimentfigure}%
+	%\begin{center}
+	\centering%
+	\tikzpicturedependsonfile{externalized-plots/external-pruebaxRVIR-common-selectorxbipartitexproductx-kind0.md5}%
+	\tikzsetnextfilename{externalized-legends/legend-pruebaxRVIR-common-xbipartitexproductx}%
+	\pgfplotslegendfromname{legend-pruebaxRVIR-common-xbipartitexproductx}\\
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxbipartitexproductx-kind0}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		first kind,,
+		legend to name=legend-pruebaxRVIR-common-xbipartitexproductx,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={accepted load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.09997493) (0.2,0.20000257) (0.3,0.30011776) (0.4,0.4001598) (0.5,0.5000875) (0.6,0.5999881) (0.7,0.7000933) (0.8,0.79027003) (0.8999999,0.7920912) (1,0.7918911)};\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.09993225) (0.2,0.19997673) (0.3,0.3001038) (0.4,0.4002346) (0.5,0.5002353) (0.6,0.6002229) (0.7,0.70022225) (0.8,0.79339474) (0.8999999,0.79553217) (1,0.7957721)};\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.099966146) (0.2,0.20001228) (0.3,0.30012226) (0.4,0.4001563) (0.5,0.50002456) (0.6,0.6001582) (0.7,0.7000124) (0.8,0.79605407) (0.8999999,0.7994025) (1,0.79961485)};\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.09996932) (0.2,0.20003729) (0.3,0.30009285) (0.4,0.4002173) (0.5,0.50005084) (0.6,0.60014457) (0.7,0.7000057) (0.8,0.7976708) (0.8999999,0.801953) (1,0.8016228)};\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.099964164) (0.2,0.20003559) (0.3,0.30013168) (0.4,0.40017042) (0.5,0.5002146) (0.6,0.6000015) (0.7,0.6997988) (0.8,0.7984057) (0.8999999,0.8040131) (1,0.80394036)};\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.09995342) (0.2,0.20000716) (0.3,0.30015227) (0.4,0.40024266) (0.5,0.50014776) (0.6,0.60014075) (0.7,0.6999011) (0.8,0.799383) (0.8999999,0.8057101) (1,0.80626893)};\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.099972926) (0.2,0.20000382) (0.3,0.30004215) (0.4,0.40022516) (0.5,0.5000548) (0.6,0.60018283) (0.7,0.69992113) (0.8,0.799558) (0.8999999,0.8079946) (1,0.8069981)};\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 0
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxbipartitexproductx-kind1}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,ymax=2000,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={accepted load},
+		ylabel={average message delay},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.09997493,24.855993) (0.20000257,28.125082) (0.30011776,32.386288) (0.4001598,38.20434) (0.5000875,46.47877) (0.5999881,59.16112) (0.7000933,82.29716) (0.79027003,341.45996) (0.7920912,753.6115) (0.7918911,815.13086)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.09993225,24.842499) (0.19997673,28.108805) (0.3001038,32.381367) (0.4002346,38.204254) (0.5002353,46.446915) (0.6002229,59.072132) (0.70022225,81.94166) (0.79339474,304.39432) (0.79553217,748.55865) (0.7957721,811.219)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.099966146,24.833145) (0.20001228,28.10279) (0.30012226,32.385586) (0.4001563,38.173054) (0.50002456,46.360523) (0.6001582,58.897305) (0.7000124,81.50556) (0.79605407,267.85007) (0.7994025,742.2028) (0.79961485,807.1609)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.09996932,24.844284) (0.20003729,28.111778) (0.30009285,32.396984) (0.4002173,38.16971) (0.50005084,46.35298) (0.60014457,58.87457) (0.7000057,81.250145) (0.7976708,240.18036) (0.801953,737.8741) (0.8016228,806.31836)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.099964164,24.844477) (0.20003559,28.10959) (0.30013168,32.383038) (0.40017042,38.163258) (0.5002146,46.290802) (0.6000015,58.70288) (0.6997988,80.96945) (0.7984057,213.09673) (0.8040131,736.2574) (0.80394036,804.0823)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.09995342,24.827581) (0.20000716,28.114786) (0.30015227,32.382828) (0.40024266,38.12815) (0.50014776,46.267548) (0.60014075,58.649048) (0.6999011,80.75434) (0.799383,196.55385) (0.8057101,733.9255) (0.80626893,802.1558)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.099972926,24.853714) (0.20000382,28.104889) (0.30004215,32.38512) (0.40022516,38.1438) (0.5000548,46.244476) (0.60018283,58.60375) (0.69992113,80.65039) (0.799558,188.37077) (0.8079946,730.77374) (0.8069981,802.0679)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 1
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxbipartitexproductx-kind2}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0.9,ymax=1,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={offered load},
+		ylabel={Jain index of server generated load},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0.1,0.9935803) (0.2,0.9968519) (0.3,0.99793243) (0.4,0.9984328) (0.5,0.9987295) (0.6,0.99894625) (0.7,0.99910337) (0.8,0.9990359) (0.8999999,0.9985854) (1,0.99850494)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0.1,0.9935748) (0.2,0.99679595) (0.3,0.9979098) (0.4,0.9984128) (0.5,0.9987654) (0.6,0.9989286) (0.7,0.99910337) (0.8,0.99911433) (0.8999999,0.9986429) (1,0.99859166)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0.1,0.993615) (0.2,0.9968497) (0.3,0.99793243) (0.4,0.99843055) (0.5,0.9987607) (0.6,0.9989807) (0.7,0.99911076) (0.8,0.9991662) (0.8999999,0.9987788) (1,0.99871355)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0.1,0.99368316) (0.2,0.99688053) (0.3,0.99791527) (0.4,0.998419) (0.5,0.9987286) (0.6,0.9989807) (0.7,0.9991002) (0.8,0.9992253) (0.8999999,0.9988255) (1,0.99877405)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0.1,0.9937213) (0.2,0.9967768) (0.3,0.99788827) (0.4,0.9984174) (0.5,0.99873286) (0.6,0.99894714) (0.7,0.99911493) (0.8,0.9992482) (0.8999999,0.9989176) (1,0.9988496)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0.1,0.9936306) (0.2,0.99681693) (0.3,0.9979062) (0.4,0.99845237) (0.5,0.99873304) (0.6,0.9989376) (0.7,0.99909145) (0.8,0.9992208) (0.8999999,0.99897623) (1,0.9989106)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0.1,0.99358124) (0.2,0.9969167) (0.3,0.99785477) (0.4,0.99847794) (0.5,0.99872285) (0.6,0.99897105) (0.7,0.9991068) (0.8,0.999242) (0.8999999,0.99899435) (1,0.9989565)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 2
+	\kindseparator%
+	\tikzsetnextfilename{externalized-plots/external-pruebaxRVIR-common-selectorxbipartitexproductx-kind3}%
+	\begin{tikzpicture}[baseline,remember picture]
+	\begin{axis}[
+		automatically generated axis,
+		posterior kind,,
+		,
+		title={"bipartite product"},
+		%%ybar interval=0.6,
+		ymin=0,%
+		%%enlargelimits=false,
+		ymajorgrids=true,
+		yminorgrids=true,
+		xmajorgrids=true,
+		mark options=solid,
+		minor y tick num=4,
+		xlabel={path length},
+		ylabel={amount fo packets},
+		%%legend style={at={(1.05,1.0)},anchor=north west},
+		%%legend style={opacity=0.7,at={(0.99,0.99)},anchor=north east},
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=3,transpose legend,legend cell align=left,
+		%%legend style={at={(0.00,1.01)},anchor=south west,font=\scriptsize},legend columns=2,legend cell align=left,
+		%%every x tick label/.append style={anchor=base,yshift=-7},
+	]
+\addplot[xkxRIRVIx] coordinates{(0,0) (1,0) (2,0.9692914) (3,0) (4,0.030708453)};%\addlegendentry{\xkxRIRVIxtext}
+\addplot[xkxRIRVIIIx] coordinates{(0,0) (1,0) (2,0.96555084) (3,0) (4,0.034449063)};%\addlegendentry{\xkxRIRVIIIxtext}
+\addplot[xkxRIIRx] coordinates{(0,0) (1,0) (2,0.96220326) (3,0) (4,0.03779678)};%\addlegendentry{\xkxRIIRxtext}
+\addplot[xkxRIIRIIx] coordinates{(0,0) (1,0) (2,0.9591176) (3,0) (4,0.04088255)};%\addlegendentry{\xkxRIIRIIxtext}
+\addplot[xkxRIIRIVx] coordinates{(0,0) (1,0) (2,0.95626384) (3,0) (4,0.043736078)};%\addlegendentry{\xkxRIIRIVxtext}
+\addplot[xkxRIIRVIx] coordinates{(0,0) (1,0) (2,0.9537296) +- (0,0.048959076) (3,0) (4,0.046270497) +- (0,0.04895908)};%\addlegendentry{\xkxRIIRVIxtext}
+\addplot[xkxRIIRVIIIx] coordinates{(0,0) (1,0) (2,0.9514319) +- (0,0.051657647) (3,0) (4,0.04856824) +- (0,0.051657643)};%\addlegendentry{\xkxRIIRVIIIxtext}
+	\end{axis}
+	%\pgfresetboundingbox\useasboundingbox (y label.north west) (current axis.north east) ($(current axis.outer north west)!(current axis.north east)!(current axis.outer north east)$);
+	\end{tikzpicture}%"bipartite product" - 3
+	%\end{center}
+	\caption{\captionprologue "bipartite product"}%
+	\label{fig:PLACEHOLDER}%
+\end{experimentfigure}
+
+\clearpage\tiny
+The following versions used in the simulations.\\\begin{itemize}
+\item heads/cristina-dev-5211bec043631b94efa42f01b75c343f35c44b39(0.6.3)
+\end{itemize}
+\sloppy\tt \textit{Configuration}\{
+\newline\mbox{}\hskip 1em {\bf{random\_seed}}: {\bf ![} 42, 935, 128643 {\bf]},
+\newline\mbox{}\hskip 1em {\bf{warmup}}: 20000,
+\newline\mbox{}\hskip 1em {\bf{measured}}: 50000,
+\newline\mbox{}\hskip 1em {\bf{general\_frequency\_divisor}}: 2,
+\newline\mbox{}\hskip 1em {\bf{topology}}: \textit{MultiStage}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{stages}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{ExplicitStageFile}\{ {\bf{filename}}: "\verb|/home/brinzac/work/rfc_36_2.txt|" \}],
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{servers\_per\_leaf}}: 18,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|imported RFC(36,2340)|"\},
+\newline\mbox{}\hskip 1em {\bf{traffic}}: \textit{HomogeneousTraffic}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{pattern}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Uniform}\{ {\bf{legend\_name}}: "\verb|uniform|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500, {\bf{legend\_name}}: "\verb|random server permutation|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{CartesianTransform}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{sides}}: [ 18, 130 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{patterns}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{Identity},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{RandomPermutation}\{ {\bf{seed}}: 500 \}],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|random switch permutation|"\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{FixedRandom}\{ {\bf{seed}}: 500, {\bf{legend\_name}}: "\verb|fixed random|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Product}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{block\_size}}: 1170,
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{block\_pattern}}: \textit{Uniform},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{global\_pattern}}: \textit{CartesianTransform}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{sides}}: [ 2 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{shift}}: [ 1 ],
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb||"\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{legend\_name}}: "\verb|bipartite product|"\}{\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{servers}}: 2340,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{load}}: {\bf ![} 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5 {\bf]},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{message\_size}}: 16\},
+\newline\mbox{}\hskip 1em {\bf{maximum\_packet\_size}}: 16,
+\newline\mbox{}\hskip 1em {\bf{router}}: \textit{InputOutput}\{
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channels}}: 2,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{virtual\_channel\_policies}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{MapHop}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{hop\_to\_policy}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 0 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \textit{ArgumentVC}\{
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em \hskip 1em {\bf{allowed}}: [ 1 ]\}]\},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{LowestSinghWeight}\{ {\bf{extra\_congestion}}: 16, {\bf{extra\_distance}}: 0, {\bf{aggregate}}: false, {\bf{use\_internal\_space}}: true, {\bf{use\_neighbour\_space}}: true, {\bf{use\_estimation}}: true \},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{EnforceFlowControl},
+\newline\mbox{}\hskip 1em \hskip 1em \hskip 1em \textit{Random}],
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allocator}}: \textit{Random},
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{buffer\_size}}: 128,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{bubble}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{flit\_size}}: 16,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{intransit\_priority}}: false,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{allow\_request\_busy\_port}}: true,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{output\_buffer\_size}}: 64,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_frequency\_divisor}}: 1,
+\newline\mbox{}\hskip 1em \hskip 1em {\bf{crossbar\_delay}}: 2\},
+\newline\mbox{}\hskip 1em {\bf{routing}}: {\bf ![}
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 16, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 16, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=16|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 18, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 18, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=18|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 20, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 20, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=20|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 22, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 22, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=22|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 24, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 24, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=24|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 26, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 26, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=26|" \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{KShortestPathsAdaptive}\{ {\bf{amount\_of\_paths}}: 28, {\bf{method}}: \textit{Randomize}, {\bf{adaptive\_amount}}: 28, {\bf{max\_length}}: 4, {\bf{legend\_name}}: "\verb|k=28|" \}{\bf]},
+\newline\mbox{}\hskip 1em {\bf{link\_classes}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \},
+\newline\mbox{}\hskip 1em \hskip 1em \textit{LinkClass}\{ {\bf{delay}}: 2 \}],
+\newline\mbox{}\hskip 1em {\bf{launch\_configurations}}: [
+\newline\mbox{}\hskip 1em \hskip 1em \textit{Slurm}\{ {\bf{job\_pack\_size}}: 1, {\bf{time}}: "\verb|3-00:00:00|", {\bf{mem}}: "\verb|24G|" \}]\}
+\end{document}
+
